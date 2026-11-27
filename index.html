@@ -69,6 +69,12 @@
     /* Bingo Tile Styling */
     .bingo-cell { transition: fill 0.15s ease, stroke 0.15s ease; cursor: pointer; }
     .bingo-cell:hover { stroke: #38bdf8; stroke-width: 2; }
+
+    /* Dark Native Dropdown Options Fix */
+    select option {
+      background-color: #0f172a;
+      color: #f1f5f9;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col select-none">
@@ -90,7 +96,7 @@
       <div class="flex items-center gap-1.5 bg-slate-900/90 border border-slate-700/80 rounded-xl px-2.5 py-1 focus-within:border-cyan-500/60">
         <span class="w-2 h-2 rounded-full bg-cyan-400 shrink-0"></span>
         <select id="top-raid-select" onchange="onRaidChange(this.value)" title="Select Raid"
-          class="bg-transparent text-xs font-bold text-slate-100 focus:outline-none cursor-pointer pr-1">
+          class="bg-slate-900 text-xs font-bold text-slate-100 focus:outline-none cursor-pointer pr-1 rounded">
         </select>
       </div>
     </div>
@@ -401,28 +407,36 @@
           <button onclick="spawnToken('spread', 'SPREAD', '#a855f7')" class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs font-semibold text-purple-300 transition">
             <span>✥</span> Spread (Out)
           </button>
+          <button onclick="spawnToken('red_eye', 'GAZE / TARGET', '#f43f5e')" class="col-span-2 flex items-center justify-center gap-2 bg-rose-950/40 hover:bg-rose-900/40 border border-rose-500/40 rounded-xl px-2.5 py-2 text-xs font-semibold text-rose-300 transition" title="Spawn Red Eye Target / Gaze Mechanic">
+            <svg class="w-4 h-4 text-rose-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M2 12s3.8-6 10-6 10 6 10 6-3.8 6-10 6-10-6-10-6z" />
+              <circle cx="12" cy="12" r="3" fill="currentColor" />
+            </svg>
+            Red Eye (Gaze / Target)
+          </button>
         </div>
       </div>
 
-      <!-- Authentic Aion 2 World Waymarks (1-12 + 3 Special Symbols) -->
+      <!-- World Markers (1–12 & Special Icons) -->
       <div class="space-y-1.5">
         <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">World Markers (Aion 2)</div>
-        <div id="world-markers-grid" class="grid grid-cols-5 gap-1.5 bg-slate-900/60 border border-slate-800 rounded-xl p-2"></div>
+        <div id="world-markers-grid" class="grid grid-cols-5 gap-1.5"></div>
       </div>
 
-      <!-- Custom Text Label Spawner -->
+      <!-- Custom Tactical Text Label -->
       <div class="flex gap-1.5">
         <input id="custom-label-input" type="text" placeholder="e.g. Safe Spot / Kite"
-          class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500" />
-        <button onclick="spawnCustomText()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-300 border border-cyan-500/40 transition">
+          onkeydown="if(event.key==='Enter') spawnCustomText()"
+          class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500" />
+        <button onclick="spawnCustomText()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-300 border border-cyan-500/40">
           + Text
         </button>
       </div>
 
-      <!-- SELECTED OBJECT INSPECTOR (Size / Rotation / Delete) -->
-      <div id="inspector-panel" class="hidden bg-slate-900/95 border border-cyan-500/40 rounded-xl p-3 space-y-2.5">
+      <!-- Selected Object Inspector -->
+      <div id="inspector-panel" class="hidden bg-slate-900/90 border border-cyan-500/40 rounded-xl p-2.5 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-extrabold uppercase tracking-wider text-cyan-400">Selected Object</span>
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-cyan-400">Selected Object</span>
           <button onclick="deleteSelectedItem()" class="text-[11px] font-bold text-rose-400 hover:text-rose-300">Delete</button>
         </div>
         <div id="inspector-controls" class="space-y-2"></div>
@@ -430,26 +444,22 @@
     </aside>
   </div>
 
-  <!-- STATIC ROOM MULTI-USER SYNC MODAL -->
+  <!-- STATIC ROOM LIVE COLLABORATION MODAL -->
   <div id="room-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="bg-[#121824] border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-extrabold text-white">Live Static Raid Room</h3>
+        <h3 class="text-base font-extrabold text-white">Live Static Room Sync</h3>
         <button onclick="closeRoomModal()" class="text-slate-400 hover:text-white text-sm font-bold">✕</button>
       </div>
       <p class="text-xs text-slate-400 leading-relaxed">
-        Share a <span class="text-cyan-300 font-semibold">Room Code</span> with your static members. Everyone connected to the same Room Code sees real-time marker moves, drawings, bingo tiles, and live radar pings.
+        Share a Room Code with your 10-player Sanctuary static. Changes to player positions, drawings, Bingo tiles, and live radar pings sync automatically across open session tabs or shared room links.
       </p>
-
-      <div class="space-y-2">
-        <label class="block text-[11px] font-bold uppercase text-slate-400">Static Room Code</label>
-        <div class="flex gap-2">
-          <input id="room-code-input" type="text" placeholder="e.g. LUDRA-STATIC-01"
-            class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold uppercase text-white focus:outline-none focus:border-cyan-500" />
-          <button onclick="generateRandomRoomCode()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
-            Random
-          </button>
-        </div>
+      <div class="flex gap-2">
+        <input id="room-code-input" type="text" placeholder="Enter Room Code (e.g. LUDRA-01)"
+          class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-cyan-300 uppercase focus:outline-none focus:border-cyan-500" />
+        <button onclick="generateRandomRoomCode()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+          Random
+        </button>
       </div>
 
       <div class="flex items-center justify-between pt-2">
@@ -520,21 +530,21 @@
     };
 
     const WORLD_MARKERS = [
-      { id: '1',  label: '1',  color: '#facc15', shape: 'shield' },
-      { id: '2',  label: '2',  color: '#facc15', shape: 'shield' },
-      { id: '3',  label: '3',  color: '#facc15', shape: 'shield' },
-      { id: '4',  label: '4',  color: '#facc15', shape: 'shield' },
-      { id: '5',  label: '5',  color: '#facc15', shape: 'shield' },
-      { id: '6',  label: '6',  color: '#facc15', shape: 'shield' },
-      { id: '7',  label: '7',  color: '#facc15', shape: 'shield' },
-      { id: '8',  label: '8',  color: '#facc15', shape: 'shield' },
-      { id: '9',  label: '9',  color: '#facc15', shape: 'shield' },
-      { id: '10', label: '10', color: '#facc15', shape: 'shield' },
-      { id: '11', label: '11', color: '#facc15', shape: 'shield' },
-      { id: '12', label: '12', color: '#facc15', shape: 'shield' },
+      { id: '1',  label: '1',  color: '#22d3ee', shape: 'pin' },
+      { id: '2',  label: '2',  color: '#22d3ee', shape: 'pin' },
+      { id: '3',  label: '3',  color: '#22d3ee', shape: 'pin' },
+      { id: '4',  label: '4',  color: '#22d3ee', shape: 'pin' },
+      { id: '5',  label: '5',  color: '#22d3ee', shape: 'pin' },
+      { id: '6',  label: '6',  color: '#22d3ee', shape: 'pin' },
+      { id: '7',  label: '7',  color: '#22d3ee', shape: 'pin' },
+      { id: '8',  label: '8',  color: '#22d3ee', shape: 'pin' },
+      { id: '9',  label: '9',  color: '#22d3ee', shape: 'pin' },
+      { id: '10', label: '10', color: '#22d3ee', shape: 'pin' },
+      { id: '11', label: '11', color: '#22d3ee', shape: 'pin' },
+      { id: '12', label: '12', color: '#22d3ee', shape: 'pin' },
       { id: 'target', label: '▼', color: '#22c55e', shape: 'arrow_down' },
-      { id: 'star',   label: '✦', color: '#c084fc', shape: 'star' },
-      { id: 'avoid',  label: '⊘', color: '#f43f5e', shape: 'avoid' }
+      { id: 'star',   label: '✦', color: '#d946ef', shape: 'star' },
+      { id: 'avoid',  label: '⊘', color: '#ef4444', shape: 'avoid' }
     ];
 
     const DRAW_COLORS = ['#38bdf8', '#f43f5e', '#f59e0b', '#10b981', '#a855f7', '#ffffff'];
@@ -769,9 +779,7 @@
 
     function renderRaidBossArenaSelectors() {
       const raidSelect = document.getElementById('top-raid-select');
-      const bossSelect = document.getElementById('top-boss-select');
-      const arenaSelect = document.getElementById('top-arena-select');
-      if (!raidSelect || !bossSelect || !arenaSelect) return;
+      if (!raidSelect) return;
 
       if (!RAID_DATABASE[appState.selectedRaidId]) {
         appState.selectedRaidId = Object.keys(RAID_DATABASE)[0];
@@ -780,28 +788,10 @@
       if (!currentRaid.bosses[appState.selectedBossId]) {
         appState.selectedBossId = Object.keys(currentRaid.bosses)[0];
       }
-      const currentBoss = currentRaid.bosses[appState.selectedBossId];
 
       raidSelect.innerHTML = Object.entries(RAID_DATABASE).map(([rId, r]) =>
         `<option value="${rId}" ${rId === appState.selectedRaidId ? 'selected' : ''}>${r.name}</option>`
       ).join('') + `<option value="__add_raid__">+ Add New Raid...</option>`;
-
-      bossSelect.innerHTML = Object.entries(currentRaid.bosses).map(([bId, b]) =>
-        `<option value="${bId}" ${bId === appState.selectedBossId ? 'selected' : ''}>${b.name}</option>`
-      ).join('') + `<option value="__add_boss__">+ Add New Boss...</option>`;
-
-      const currentSlide = getCurrentSlide();
-      const activeArenaId = currentSlide ? currentSlide.arena : currentBoss.arenas[0].id;
-      const activeCustomName = currentSlide?.customArenaName || '';
-      const hasMatch = currentBoss.arenas.some(a => a.id === activeArenaId && (!activeCustomName || a.name === activeCustomName));
-      const arenaOptions = hasMatch
-        ? currentBoss.arenas
-        : [...currentBoss.arenas, { id: activeArenaId, name: activeCustomName || activeArenaId }];
-
-      arenaSelect.innerHTML = arenaOptions.map((a) => {
-        const isSelected = a.id === activeArenaId && (!activeCustomName || a.name === activeCustomName);
-        return `<option value="${a.id}::${a.name}" ${isSelected ? 'selected' : ''}>${a.name}</option>`;
-      }).join('') + `<option value="__add_arena__">+ Add New Arena...</option>`;
 
       updateBossObjectLabels();
     }
@@ -818,14 +808,7 @@
       const firstBoss = RAID_DATABASE[raidId].bosses[firstBossId];
       appState.planTitle = `${RAID_DATABASE[raidId].name} — ${firstBoss.name}`;
 
-      const slide = getCurrentSlide();
-      if (slide && firstBoss.arenas[0]) {
-        slide.arena = firstBoss.arenas[0].id;
-        slide.customArenaName = firstBoss.arenas[0].name;
-        slide.tokens.forEach(t => {
-          if (t.kind === 'boss') t.label = firstBoss.name.toUpperCase();
-        });
-      }
+      updateBossObjectLabels();
       renderAll();
       scheduleCloudSync();
       showToast(`Raid: ${RAID_DATABASE[raidId].name}`);
@@ -1127,11 +1110,9 @@
       slide.notePages.push('');
       slide.currentNotePage = slide.notePages.length - 1;
       slide.notes = '';
-      appState.notesMinimized = false;
       renderNotesCard();
-      document.getElementById('slide-notes-input')?.focus();
       scheduleCloudSync();
-      showToast(`Added Note Page ${slide.notePages.length}`);
+      document.getElementById('slide-notes-input')?.focus();
     }
 
     function deleteNotePage() {
@@ -1140,54 +1121,117 @@
       ensureSlideNotesPages(slide);
       if (slide.notePages.length <= 1) return;
       slide.notePages.splice(slide.currentNotePage, 1);
-      slide.currentNotePage = Math.max(0, slide.currentNotePage - 1);
-      slide.notes = slide.notePages[slide.currentNotePage] || '';
+      slide.currentNotePage = Math.min(slide.currentNotePage, slide.notePages.length - 1);
+      slide.notes = slide.notePages[slide.currentNotePage];
       renderNotesCard();
       scheduleCloudSync();
-      showToast('Removed note page');
     }
 
     function setBackArenaSize(val) {
-      const num = Math.max(480, Math.min(1150, Number(val) || 820));
+      const num = Number(val) || 820;
       appState.stageMaxWidth = num;
       const wrapper = document.getElementById('arena-stage-wrapper');
-      if (wrapper) wrapper.style.maxWidth = `${num}px`;
       const label = document.getElementById('back-arena-size-val');
-      if (label) label.textContent = `${num}px`;
       const slider = document.getElementById('back-arena-slider');
+      if (wrapper) wrapper.style.maxWidth = `${num}px`;
+      if (label) label.textContent = `${num}px`;
       if (slider && Number(slider.value) !== num) slider.value = num;
     }
 
     function setCircleArenaSize(val) {
       if (appState.leaderMode) return;
-      const num = Math.max(180, Math.min(460, Number(val) || 330));
+      const num = Number(val) || 330;
       const slide = getCurrentSlide();
-      slide.circleRadius = num;
+      if (slide) slide.circleRadius = num;
       const label = document.getElementById('circle-arena-size-val');
+      const slider = document.getElementById('circle-arena-slider');
       if (label) label.textContent = `${num}`;
+      if (slider && Number(slider.value) !== num) slider.value = num;
       renderArena();
       scheduleCloudSync();
     }
 
+    function getWaymarkInnerSvg(shape, label, idSuffix = 'pal') {
+      if (shape === 'arrow_down') {
+        return `
+          <defs>
+            <linearGradient id="wm_green_${idSuffix}" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#86efac" />
+              <stop offset="50%" stop-color="#22c55e" />
+              <stop offset="100%" stop-color="#15803d" />
+            </linearGradient>
+          </defs>
+          <polygon points="-14,-13 0,-4 14,-13 0,16" fill="url(#wm_green_${idSuffix})" stroke="#052e16" stroke-width="1.6" stroke-linejoin="round" />
+          <polygon points="0,-4 14,-13 0,16" fill="rgba(0,0,0,0.22)" />
+        `;
+      }
+      if (shape === 'star') {
+        return `
+          <defs>
+            <radialGradient id="wm_star_${idSuffix}" cx="45%" cy="40%" r="60%">
+              <stop offset="0%" stop-color="#fdf4ff" />
+              <stop offset="45%" stop-color="#e879f9" />
+              <stop offset="100%" stop-color="#9333ea" />
+            </radialGradient>
+          </defs>
+          <polygon points="0,-16 4.8,-4.8 16,0 4.8,4.8 0,16 -4.8,4.8 -16,0 -4.8,-4.8" fill="url(#wm_star_${idSuffix})" stroke="#4c1d95" stroke-width="1.4" stroke-linejoin="round" />
+        `;
+      }
+      if (shape === 'avoid') {
+        return `
+          <defs>
+            <linearGradient id="wm_red_${idSuffix}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#f87171" />
+              <stop offset="50%" stop-color="#dc2626" />
+              <stop offset="100%" stop-color="#7f1d1d" />
+            </linearGradient>
+          </defs>
+          <circle cx="0" cy="0" r="13.5" fill="none" stroke="#450a0a" stroke-width="5.2" />
+          <line x1="-9.5" y1="9.5" x2="9.5" y2="-9.5" stroke="#450a0a" stroke-width="5.2" stroke-linecap="round" />
+          <circle cx="0" cy="0" r="13.5" fill="none" stroke="url(#wm_red_${idSuffix})" stroke-width="3.4" />
+          <line x1="-9.5" y1="9.5" x2="9.5" y2="-9.5" stroke="url(#wm_red_${idSuffix})" stroke-width="3.4" stroke-linecap="round" />
+        `;
+      }
+      const isTwoDigit = String(label).length >= 2;
+      return `
+        <defs>
+          <linearGradient id="wm_rim_${idSuffix}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f3ead8" />
+            <stop offset="50%" stop-color="#b8ad94" />
+            <stop offset="100%" stop-color="#6e6656" />
+          </linearGradient>
+          <radialGradient id="wm_bg_${idSuffix}" cx="50%" cy="42%" r="58%">
+            <stop offset="0%" stop-color="#1a2433" />
+            <stop offset="100%" stop-color="#070a0f" />
+          </radialGradient>
+        </defs>
+        <path d="M 0,-18 A 16.5,16.5 0 1,1 0,15 L 0,20 L 0,15 A 16.5,16.5 0 1,1 0,-18 Z"
+          fill="url(#wm_bg_${idSuffix})" stroke="url(#wm_rim_${idSuffix})" stroke-width="2.4" />
+        <path d="M -5,14 L 0,20.5 L 5,14 Z" fill="url(#wm_rim_${idSuffix})" />
+        <circle cx="0" cy="-1.5" r="13.2" fill="none" stroke="rgba(15, 23, 42, 0.85)" stroke-width="1.2" />
+        <text x="0" y="3.8" text-anchor="middle" fill="#22d3ee" stroke="#083344" stroke-width="0.6" paint-order="stroke"
+          font-family="Georgia, 'Times New Roman', serif" font-size="${isTwoDigit ? '13.5' : '15.5'}" font-weight="900" letter-spacing="-0.5">${label}</text>
+      `;
+    }
+
     function renderColorSwatches() {
       const container = document.getElementById('color-swatches');
+      if (!container) return;
       container.innerHTML = DRAW_COLORS.map(c => `
-        <button onclick="setDrawColor('${c}')"
-          style="background:${c}"
-          class="w-4 h-4 rounded-full transition transform hover:scale-110 ${appState.drawColor === c ? 'ring-2 ring-white scale-110' : 'opacity-80'}">
-        </button>
+        <button onclick="setDrawColor('${c}')" style="background:${c}"
+          class="w-4 h-4 rounded-full transition ${appState.drawColor === c ? 'ring-2 ring-white scale-110' : 'opacity-75 hover:opacity-100'}"></button>
       `).join('');
     }
 
     function renderWorldMarkersPalette() {
       const container = document.getElementById('world-markers-grid');
+      if (!container) return;
       container.innerHTML = WORLD_MARKERS.map(wm => `
         <button onclick="spawnWaymark('${wm.id}')" title="Spawn Marker ${wm.label}"
-          class="h-8 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700/80 flex items-center justify-center transition">
-          ${wm.shape === 'shield'
-            ? `<span class="w-5 h-5 rounded-full border border-amber-400/80 text-amber-300 text-[10px] font-extrabold flex items-center justify-center bg-amber-500/10">${wm.label}</span>`
-            : `<span style="color:${wm.color}" class="text-sm font-black">${wm.label}</span>`
-          }
+          class="h-9 rounded-lg bg-[#121720] hover:bg-slate-800/90 border border-slate-700/80 hover:border-cyan-500/50 flex items-center justify-center transition shadow-inner">
+          <svg viewBox="-22 -22 44 46" class="w-7 h-7 overflow-visible">
+            ${getWaymarkInnerSvg(wm.shape, wm.label, 'pal_' + wm.id)}
+          </svg>
         </button>
       `).join('');
     }
@@ -1198,29 +1242,27 @@
 
       [1, 2].forEach(partyNum => {
         const members = appState.roster.filter(m => m.party === partyNum);
-        const onMap = members.filter(m => placedIds.has(m.id)).length;
-        document.getElementById(`p${partyNum}-on-map-count`).textContent = `${onMap}/5 on map`;
+        const onMapCount = members.filter(m => placedIds.has(m.id)).length;
+        document.getElementById(`p${partyNum}-on-map-count`).textContent = `${onMapCount}/5 on map`;
 
-        const el = document.getElementById(`roster-group-${partyNum}`);
-        el.innerHTML = members.map(m => {
-          const clsInfo = AION_CLASSES[m.cls] || AION_CLASSES.templar;
-          const isPlaced = placedIds.has(m.id);
+        const container = document.getElementById(`roster-group-${partyNum}`);
+        container.innerHTML = members.map(m => {
+          const cls = AION_CLASSES[m.cls] || AION_CLASSES.templar;
+          const isOnMap = placedIds.has(m.id);
           return `
-            <div class="flex items-center gap-1.5 bg-slate-950/90 border ${isPlaced ? 'border-slate-700' : 'border-slate-800/70 opacity-75'} rounded-xl px-2 py-1.5">
-              <button onclick="togglePlayerOnArena('${m.id}')" title="${isPlaced ? 'Remove from arena' : 'Place on arena'}"
-                style="background:${clsInfo.color}"
-                class="w-6 h-6 rounded-full flex items-center justify-center text-white shrink-0 shadow ring-2 ${isPlaced ? 'ring-white/40' : 'ring-transparent'}">
+            <div class="flex items-center gap-1.5 bg-slate-950/90 border ${isOnMap ? 'border-cyan-500/40' : 'border-slate-800'} rounded-xl px-2 py-1.5">
+              <div style="background:${cls.color}" class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 shadow">
                 ${getClassSvgIcon(m.cls, 13)}
-              </button>
+              </div>
               <input type="text" value="${m.name}" onchange="updateRosterMember('${m.id}', 'name', this.value)"
-                class="w-full min-w-0 bg-transparent text-xs font-semibold text-slate-200 focus:outline-none focus:text-cyan-300" />
+                class="w-full min-w-0 bg-transparent text-xs font-semibold text-slate-100 focus:outline-none focus:text-cyan-300" />
               <select onchange="updateRosterMember('${m.id}', 'cls', this.value)"
-                class="bg-slate-900 border border-slate-700/80 rounded-lg px-1 py-0.5 text-[10px] font-bold text-slate-300 focus:outline-none">
-                ${Object.entries(AION_CLASSES).map(([key, c]) => `<option value="${key}" ${m.cls === key ? 'selected' : ''}>${c.short}</option>`).join('')}
+                class="bg-slate-900 border border-slate-700 rounded-md px-1 py-0.5 text-[10px] font-bold text-slate-300 focus:outline-none">
+                ${Object.entries(AION_CLASSES).map(([k, v]) => `<option value="${k}" ${k === m.cls ? 'selected' : ''}>${v.short}</option>`).join('')}
               </select>
-              <button onclick="togglePlayerOnArena('${m.id}')" title="${isPlaced ? 'Recall from arena' : 'Place onto arena'}"
-                class="w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold ${isPlaced ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-slate-800 text-slate-400 hover:text-white'}">
-                ${isPlaced ? '●' : '+'}
+              <button onclick="togglePlayerOnArena('${m.id}')" title="${isOnMap ? 'Remove from arena' : 'Place on arena'}"
+                class="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold transition shrink-0 ${isOnMap ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-slate-800 text-slate-400 hover:text-white'}">
+                ${isOnMap ? '●' : '+'}
               </button>
             </div>
           `;
@@ -1532,30 +1574,80 @@
 
         if (tok.kind === 'boss') {
           const r = tok.size || 30;
+          const ringR = r + 14;
+          const rot = tok.angle || 0;
+          // Front/Flank Cyan Arc (~230 deg) + Rear Amber-Gold Arc (~105 deg) with small Aion 2 gaps
+          const aFrontStart = (-115 * Math.PI) / 180;
+          const aFrontEnd   = (115 * Math.PI) / 180;
+          const aRearStart  = (127 * Math.PI) / 180;
+          const aRearEnd    = (233 * Math.PI) / 180;
+
+          const fx1 = (ringR * Math.sin(aFrontStart)).toFixed(1);
+          const fy1 = (-ringR * Math.cos(aFrontStart)).toFixed(1);
+          const fx2 = (ringR * Math.sin(aFrontEnd)).toFixed(1);
+          const fy2 = (-ringR * Math.cos(aFrontEnd)).toFixed(1);
+
+          const rx1 = (ringR * Math.sin(aRearStart)).toFixed(1);
+          const ry1 = (-ringR * Math.cos(aRearStart)).toFixed(1);
+          const rx2 = (ringR * Math.sin(aRearEnd)).toFixed(1);
+          const ry2 = (-ringR * Math.cos(aRearEnd)).toFixed(1);
+
           return `
             <g data-item-type="token" data-item-id="${tok.id}" transform="translate(${tok.x}, ${tok.y})" class="token-node ${selClass}">
-              <circle r="${r + 5}" fill="rgba(225, 29, 72, 0.2)" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4 3" />
+              <!-- Rotatable Aion 2 Positional Ring (Cyan Front + Pointer / Gold Rear) -->
+              <g transform="rotate(${rot})">
+                <!-- Cyan-White Front & Flank Arc -->
+                <path d="M ${fx1} ${fy1} A ${ringR} ${ringR} 0 1 1 ${fx2} ${fy2}"
+                  fill="none" stroke="#67e8f9" stroke-width="3.2" stroke-linecap="butt"
+                  filter="drop-shadow(0 0 4px rgba(103, 232, 249, 0.75))" />
+                <!-- Front Facing Directional Arrowhead / Chevron -->
+                <polygon points="0,${-ringR - 9} 6,${-ringR + 2} 0,${-ringR - 1.5} -6,${-ringR + 2}"
+                  fill="#cffafe" stroke="#0891b2" stroke-width="1"
+                  filter="drop-shadow(0 0 5px rgba(103, 232, 249, 0.9))" />
+                <!-- Amber-Gold Rear Positional Arc -->
+                <path d="M ${rx1} ${ry1} A ${ringR} ${ringR} 0 0 1 ${rx2} ${ry2}"
+                  fill="none" stroke="#f59e0b" stroke-width="3.2" stroke-linecap="butt"
+                  filter="drop-shadow(0 0 4px rgba(245, 158, 11, 0.75))" />
+              </g>
+              <!-- Boss Core Token -->
               <circle r="${r}" fill="#be123c" stroke="#fecdd3" stroke-width="2.5" />
-              <text y="5" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="900">☠</text>
-              <rect x="-48" y="${r + 5}" width="96" height="16" rx="5" fill="rgba(136, 19, 55, 0.92)" />
-              <text y="${r + 16}" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800">${tok.label}</text>
+              <text y="6" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="900">☠</text>
+              <!-- Upright Boss Name Label -->
+              <rect x="-50" y="${ringR + 6}" width="100" height="16" rx="5" fill="rgba(136, 19, 55, 0.92)" />
+              <text y="${ringR + 17}" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800">${tok.label}</text>
             </g>
           `;
         }
 
         if (tok.kind === 'waymark') {
+          const s = (tok.size || 24) / 22;
+          const shape = tok.shape === 'shield' ? 'pin' : (tok.shape || 'pin');
           return `
-            <g data-item-type="token" data-item-id="${tok.id}" transform="translate(${tok.x}, ${tok.y})" class="token-node ${selClass}">
-              <polygon points="0,-22 19,-7 12,18 -12,18 -19,-7" fill="rgba(15, 23, 42, 0.9)" stroke="${tok.color || '#facc15'}" stroke-width="2.5" />
-              <text y="5" text-anchor="middle" fill="${tok.color || '#facc15'}" font-size="14" font-weight="900">${tok.label}</text>
+            <g data-item-type="token" data-item-id="${tok.id}" transform="translate(${tok.x}, ${tok.y}) scale(${s})" class="token-node ${selClass}">
+              ${getWaymarkInnerSvg(shape, tok.label, tok.id)}
+            </g>
+          `;
+        }
+
+        if (tok.kind === 'red_eye') {
+          const s = (tok.size || 24) / 24;
+          return `
+            <g data-item-type="token" data-item-id="${tok.id}" transform="translate(${tok.x}, ${tok.y}) scale(${s})" class="token-node ${selClass}">
+              <circle r="24" fill="rgba(244, 63, 94, 0.18)" stroke="#f43f5e" stroke-width="2" stroke-dasharray="4 3" />
+              <path d="M -17 0 Q 0 -13 17 0 Q 0 13 -17 0 Z" fill="#1e070d" stroke="#fb7185" stroke-width="2.2" />
+              <circle r="5.5" fill="#f43f5e" />
+              <ellipse rx="1.8" ry="4.5" fill="#fff1f2" />
+              <rect x="-38" y="26" width="76" height="14" rx="4" fill="rgba(136, 19, 55, 0.92)" />
+              <text y="36" text-anchor="middle" fill="#ffe4e6" font-size="9" font-weight="800">${tok.label}</text>
             </g>
           `;
         }
 
         if (tok.kind === 'stack' || tok.kind === 'spread') {
+          const s = (tok.size || 22) / 22;
           const symbol = tok.kind === 'stack' ? '◆' : '✥';
           return `
-            <g data-item-type="token" data-item-id="${tok.id}" transform="translate(${tok.x}, ${tok.y})" class="token-node ${selClass}">
+            <g data-item-type="token" data-item-id="${tok.id}" transform="translate(${tok.x}, ${tok.y}) scale(${s})" class="token-node ${selClass}">
               <circle r="22" fill="rgba(15, 23, 42, 0.85)" stroke="${tok.color}" stroke-width="2.5" stroke-dasharray="4 2" />
               <text y="6" text-anchor="middle" fill="${tok.color}" font-size="18" font-weight="900">${symbol}</text>
               <rect x="-34" y="24" width="68" height="14" rx="4" fill="rgba(11, 14, 20, 0.9)" />
@@ -1592,23 +1684,36 @@
       const g = document.getElementById('layer-drawings');
 
       g.innerHTML = slide.drawings.map(d => {
+        const isSel = appState.selectedItem?.type === 'drawing' && appState.selectedItem?.id === d.id;
+        const selFilter = isSel ? 'filter="drop-shadow(0 0 6px #facc15)"' : '';
+
         if (d.kind === 'pen') {
           if (!d.points || d.points.length < 2) return '';
           const pathData = d.points.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
-          return `<path data-draw-id="${d.id}" d="${pathData}" fill="none" stroke="${d.color}" stroke-width="${d.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" class="cursor-pointer" />`;
-        }
-        if (d.kind === 'arrow') {
-          return `<line data-draw-id="${d.id}" x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" stroke="${d.color}" stroke-width="${d.strokeWidth}" stroke-linecap="round" marker-end="url(#arrowhead)" class="cursor-pointer" />`;
-        }
-        if (d.kind === 'dashed') {
-          return `<line data-draw-id="${d.id}" x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" stroke="${d.color}" stroke-width="${d.strokeWidth}" stroke-dasharray="10 8" stroke-linecap="round" class="cursor-pointer" />`;
-        }
-        if (d.kind === 'tether') {
           return `
-            <g data-draw-id="${d.id}" class="cursor-pointer">
-              <line x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" stroke="${d.color}" stroke-width="${d.strokeWidth}" stroke-dasharray="6 4" />
-              <circle cx="${d.x1}" cy="${d.y1}" r="5" fill="${d.color}" />
-              <circle cx="${d.x2}" cy="${d.y2}" r="5" fill="${d.color}" />
+            <g data-draw-id="${d.id}" style="pointer-events:all" class="cursor-pointer" ${selFilter}>
+              <path d="${pathData}" fill="none" stroke="transparent" stroke-width="14" />
+              <path d="${pathData}" fill="none" stroke="${d.color}" stroke-width="${d.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />
+            </g>
+          `;
+        }
+        if (d.kind === 'arrow' || d.kind === 'dashed' || d.kind === 'tether') {
+          const dash = d.kind === 'dashed' ? 'stroke-dasharray="10 8"' : (d.kind === 'tether' ? 'stroke-dasharray="6 4"' : '');
+          const marker = d.kind === 'arrow' ? 'marker-end="url(#arrowhead)"' : '';
+          const endpoints = d.kind === 'tether'
+            ? `<circle cx="${d.x1}" cy="${d.y1}" r="5" fill="${d.color}" /><circle cx="${d.x2}" cy="${d.y2}" r="5" fill="${d.color}" />`
+            : '';
+          const handles = isSel ? `
+            <circle data-draw-handle="start" data-draw-id="${d.id}" cx="${d.x1}" cy="${d.y1}" r="8" fill="#0f172a" stroke="#facc15" stroke-width="2.5" style="cursor:move" />
+            <circle data-draw-handle="end" data-draw-id="${d.id}" cx="${d.x2}" cy="${d.y2}" r="8" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5" style="cursor:move" />
+          ` : '';
+
+          return `
+            <g data-draw-id="${d.id}" style="pointer-events:all" class="cursor-pointer" ${selFilter}>
+              <line x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" stroke="transparent" stroke-width="16" />
+              <line x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" stroke="${d.color}" stroke-width="${d.strokeWidth}" ${dash} stroke-linecap="round" ${marker} />
+              ${endpoints}
+              ${handles}
             </g>
           `;
         }
@@ -1645,23 +1750,22 @@
               <div class="flex justify-between text-[11px] text-amber-300 mb-1">
                 <span>Danger Ring Radius (Outer)</span><span id="insp-donut-outer-val">${outerR}px</span>
               </div>
-              <input id="insp-donut-outer-slider" type="range" min="45" max="420" value="${outerR}"
+              <input id="insp-donut-outer-slider" type="range" min="40" max="420" value="${outerR}"
                 oninput="updateDonutRadii('outer', Number(this.value))" class="w-full">
             </div>
           `;
         } else {
-          const sizeLabel = aoe.type === 'line' ? 'Length' : 'Radius';
           controls.innerHTML = `
             <div>
               <div class="flex justify-between text-[11px] text-slate-300 mb-1">
-                <span>${sizeLabel}</span><span id="insp-aoe-size-val">${aoe.size}px</span>
+                <span>${aoe.type === 'line' ? 'Length' : 'Radius'}</span><span id="insp-aoe-size-val">${aoe.size}px</span>
               </div>
-              <input type="range" min="30" max="480" value="${aoe.size}"
+              <input type="range" min="40" max="550" value="${aoe.size}"
                 oninput="updateSelectedAoE('size', Number(this.value))" class="w-full">
             </div>
             ${aoe.type === 'line' ? `
               <div>
-                <div class="flex justify-between text-[11px] text-purple-300 mb-1">
+                <div class="flex justify-between text-[11px] text-slate-300 mb-1">
                   <span>Line Width</span><span id="insp-aoe-width-val">${aoe.width || 64}px</span>
                 </div>
                 <input type="range" min="16" max="240" value="${aoe.width || 64}"
@@ -1682,11 +1786,40 @@
         return;
       }
 
+      if (appState.selectedItem.type === 'drawing') {
+        const drw = slide.drawings.find(d => d.id === appState.selectedItem.id);
+        if (!drw) { panel.classList.add('hidden'); return; }
+        panel.classList.remove('hidden');
+
+        controls.innerHTML = `
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Line Color</label>
+            <div class="flex items-center gap-1.5">
+              ${DRAW_COLORS.map(c => `
+                <button onclick="updateSelectedDrawing('color', '${c}')" style="background:${c}"
+                  class="w-5 h-5 rounded-full ${drw.color === c ? 'ring-2 ring-white scale-110' : 'opacity-80'}"></button>
+              `).join('')}
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-300 mb-1">
+              <span>Thickness</span><span id="insp-drw-width-val">${drw.strokeWidth}px</span>
+            </div>
+            <input type="range" min="1.5" max="10" step="0.5" value="${drw.strokeWidth}"
+              oninput="updateSelectedDrawing('strokeWidth', Number(this.value))" class="w-full">
+          </div>
+          ${drw.kind !== 'pen' ? `<div class="text-[11px] text-slate-400">Drag the line to move it, or drag its <span class="text-amber-300 font-semibold">Start</span> / <span class="text-cyan-300 font-semibold">End</span> circles to reshape.</div>` : ''}
+        `;
+        return;
+      }
+
       if (appState.selectedItem.type === 'token') {
         const tok = slide.tokens.find(t => t.id === appState.selectedItem.id);
         if (!tok) { panel.classList.add('hidden'); return; }
         panel.classList.remove('hidden');
 
+        const curSize = tok.size || (tok.kind === 'boss' ? 30 : 22);
+        const curAngle = tok.angle || 0;
         controls.innerHTML = tok.kind === 'player'
           ? `<div class="text-xs text-slate-300">Player token selected. Drag to reposition or click <b>Delete</b> to recall to roster.</div>`
           : `
@@ -1695,6 +1828,24 @@
               <input type="text" value="${tok.label}" oninput="updateSelectedToken('label', this.value)"
                 class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-cyan-500" />
             </div>
+            ${tok.kind !== 'text' ? `
+              <div>
+                <div class="flex justify-between text-[11px] text-slate-300 mb-1">
+                  <span>Marker Size</span><span id="insp-tok-size-val">${curSize}px</span>
+                </div>
+                <input type="range" min="12" max="60" value="${curSize}"
+                  oninput="updateSelectedToken('size', Number(this.value))" class="w-full">
+              </div>
+            ` : ''}
+            ${tok.kind === 'boss' ? `
+              <div>
+                <div class="flex justify-between text-[11px] text-cyan-300 mb-1">
+                  <span>Boss Facing (Positionals)</span><span id="insp-tok-angle-val">${curAngle}°</span>
+                </div>
+                <input type="range" min="-180" max="180" value="${curAngle}"
+                  oninput="updateSelectedToken('angle', Number(this.value))" class="w-full">
+              </div>
+            ` : ''}
           `;
       }
     }
@@ -1758,6 +1909,46 @@
       }
 
       if (appState.tool === 'select') {
+        const handleEl = e.target.closest('[data-draw-handle]');
+        if (handleEl) {
+          const id = handleEl.getAttribute('data-draw-id');
+          const handle = handleEl.getAttribute('data-draw-handle');
+          appState.selectedItem = { type: 'drawing', id };
+          dragState = { type: 'drawing_handle', id, handle };
+          if (svgEl.setPointerCapture) {
+            try { svgEl.setPointerCapture(e.pointerId); } catch (_) {}
+          }
+          renderDrawings();
+          renderInspector();
+          return;
+        }
+
+        const drawEl = e.target.closest('[data-draw-id]');
+        if (drawEl) {
+          const id = drawEl.getAttribute('data-draw-id');
+          appState.selectedItem = { type: 'drawing', id };
+          const drw = slide.drawings.find(d => d.id === id);
+          if (drw) {
+            dragState = {
+              type: 'drawing_move',
+              id,
+              startX: coords.x,
+              startY: coords.y,
+              orig: drw.kind === 'pen'
+                ? { points: drw.points.map(p => ({ ...p })) }
+                : { x1: drw.x1, y1: drw.y1, x2: drw.x2, y2: drw.y2 }
+            };
+            if (svgEl.setPointerCapture) {
+              try { svgEl.setPointerCapture(e.pointerId); } catch (_) {}
+            }
+          }
+          renderAoEShapes();
+          renderTokens();
+          renderDrawings();
+          renderInspector();
+          return;
+        }
+
         const itemEl = e.target.closest('[data-item-type]');
         if (itemEl) {
           const type = itemEl.getAttribute('data-item-type');
@@ -1773,12 +1964,14 @@
           }
           renderAoEShapes();
           renderTokens();
+          renderDrawings();
           renderInspector();
           return;
         } else {
           appState.selectedItem = null;
           renderAoEShapes();
           renderTokens();
+          renderDrawings();
           renderInspector();
         }
       }
@@ -1803,6 +1996,38 @@
       const slide = getCurrentSlide();
 
       if (dragState) {
+        if (dragState.type === 'drawing_handle') {
+          const drw = slide.drawings.find(d => d.id === dragState.id);
+          if (drw) {
+            if (dragState.handle === 'start') {
+              drw.x1 = coords.x;
+              drw.y1 = coords.y;
+            } else {
+              drw.x2 = coords.x;
+              drw.y2 = coords.y;
+            }
+            renderDrawings();
+          }
+          return;
+        }
+        if (dragState.type === 'drawing_move') {
+          const drw = slide.drawings.find(d => d.id === dragState.id);
+          if (drw) {
+            const dx = coords.x - dragState.startX;
+            const dy = coords.y - dragState.startY;
+            if (drw.kind === 'pen') {
+              drw.points = dragState.orig.points.map(p => ({ x: p.x + dx, y: p.y + dy }));
+            } else {
+              drw.x1 = dragState.orig.x1 + dx;
+              drw.y1 = dragState.orig.y1 + dy;
+              drw.x2 = dragState.orig.x2 + dx;
+              drw.y2 = dragState.orig.y2 + dy;
+            }
+            renderDrawings();
+          }
+          return;
+        }
+
         const list = dragState.type === 'token' ? slide.tokens : slide.aoes;
         const obj = list.find(i => i.id === dragState.id);
         if (obj) {
@@ -1969,7 +2194,8 @@
         color,
         x: cx + Math.round((Math.random() - 0.5) * 60),
         y: STAGE_CENTER_Y + Math.round((Math.random() - 0.5) * 60),
-        size: kind === 'boss' ? 30 : 20
+        size: kind === 'boss' ? 30 : 20,
+        angle: 0
       };
       slide.tokens.push(tok);
       appState.selectedItem = { type: 'token', id: tok.id };
@@ -1991,6 +2217,7 @@
         label: wm.label,
         color: wm.color,
         shape: wm.shape,
+        size: 24,
         x: cx + Math.round((Math.random() - 0.5) * 80),
         y: STAGE_CENTER_Y + Math.round((Math.random() - 0.5) * 80)
       };
@@ -2091,7 +2318,30 @@
       const tok = slide.tokens.find(t => t.id === appState.selectedItem?.id);
       if (tok) {
         tok[prop] = val;
+        if (prop === 'size') {
+          const el = document.getElementById('insp-tok-size-val');
+          if (el) el.textContent = `${val}px`;
+        } else if (prop === 'angle') {
+          const el = document.getElementById('insp-tok-angle-val');
+          if (el) el.textContent = `${val}°`;
+        }
         renderTokens();
+        scheduleCloudSync();
+      }
+    }
+
+    function updateSelectedDrawing(prop, val) {
+      const slide = getCurrentSlide();
+      const drw = slide.drawings.find(d => d.id === appState.selectedItem?.id);
+      if (drw) {
+        drw[prop] = val;
+        if (prop === 'strokeWidth') {
+          const el = document.getElementById('insp-drw-width-val');
+          if (el) el.textContent = `${val}px`;
+        } else if (prop === 'color') {
+          renderInspector();
+        }
+        renderDrawings();
         scheduleCloudSync();
       }
     }
@@ -2103,6 +2353,8 @@
         slide.tokens = slide.tokens.filter(t => t.id !== appState.selectedItem.id);
       } else if (appState.selectedItem.type === 'aoe') {
         slide.aoes = slide.aoes.filter(a => a.id !== appState.selectedItem.id);
+      } else if (appState.selectedItem.type === 'drawing') {
+        slide.drawings = slide.drawings.filter(d => d.id !== appState.selectedItem.id);
       }
       appState.selectedItem = null;
       renderAll();
