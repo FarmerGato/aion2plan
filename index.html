@@ -1,0 +1,2545 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aion2Plan.io - Aion 2 Sanctuary Raid Planner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0b0e14',
+            panel: '#121722',
+            card: '#182030',
+            borderDark: '#263044',
+            aionCyan: '#06b6d4',
+            aionGold: '#f59e0b',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0b0e14;
+      color: #e2e8f0;
+      user-select: none;
+    }
+    .tactical-grid-bg {
+      background-color: #0d121c;
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+        linear-gradient(to right, rgba(56, 189, 248, 0.13) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.13) 1px, transparent 1px);
+      background-size: 25px 25px, 25px 25px, 125px 125px, 125px 125px;
+    }
+    .raid-token {
+      transition: transform 0.08s ease, box-shadow 0.12s ease;
+      touch-action: none;
+    }
+    .raid-token:hover {
+      transform: translate(-50%, -50%) scale(1.08);
+      z-index: 40;
+    }
+    .raid-token.selected {
+      box-shadow: 0 0 0 3px #22d3ee, 0 0 18px rgba(34, 211, 238, 0.7);
+      z-index: 45;
+    }
+    @keyframes pulsePing {
+      0% { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(2.8); opacity: 0; }
+    }
+    .laser-ping {
+      position: absolute;
+      width: 54px;
+      height: 54px;
+      border-radius: 9999px;
+      border: 3px solid #22d3ee;
+      background: radial-gradient(circle, rgba(34, 211, 238, 0.45) 0%, transparent 70%);
+      pointer-events: none;
+      animation: pulsePing 1.1s cubic-bezier(0, 0, 0.2, 1) forwards;
+      z-index: 60;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b0e14; }
+    ::-webkit-scrollbar-thumb { background: #263044; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b4b68; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden font-sans">
+
+  <!-- TOP NAVIGATION & GLOBAL ACTIONS -->
+  <header class="bg-panel border-b border-borderDark px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-30">
+    <!-- Brand & Plan Title -->
+    <div class="flex items-center gap-2.5 flex-wrap">
+      <div class="flex items-center gap-2 bg-card border border-borderDark px-2.5 py-1.5 rounded-lg">
+        <span class="w-2.5 h-2.5 rounded-full bg-aionCyan shadow-[0_0_8px_#06b6d4]"></span>
+        <span class="font-extrabold tracking-tight text-sm text-white">Aion2<span class="text-aionCyan">Plan</span><span class="text-slate-400 font-normal">.io</span></span>
+        <span class="text-[10px] font-mono uppercase bg-aionCyan/15 text-aionCyan px-1.5 py-0.5 rounded border border-aionCyan/30">Sanctuary 10P</span>
+      </div>
+
+      <div class="flex items-center bg-card border border-borderDark rounded-lg px-2.5 py-1">
+        <svg class="w-3.5 h-3.5 text-aionGold mr-1.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+        </svg>
+        <input id="plan-title-input" type="text" value="Abyssal Forge: Ludra (Eternal)"
+          class="bg-transparent text-xs sm:text-sm font-semibold text-white focus:outline-none w-44 sm:w-64"
+          placeholder="Raid Plan Title..." />
+      </div>
+    </div>
+
+    <!-- Action Controls -->
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <!-- Static Live Room Status Pill -->
+      <div id="room-status-pill" class="flex items-center gap-1.5 bg-card border border-borderDark px-2.5 py-1 rounded-lg text-xs">
+        <span id="room-status-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+        <span id="room-status-label" class="font-mono text-slate-300">LOCAL</span>
+        <button onclick="openStaticRoomModal()"
+          class="ml-1 px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 font-semibold transition flex items-center gap-1"
+          title="Host or Join a Live Static Room with a Room Code">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span>Static Room</span>
+        </button>
+      </div>
+
+      <button onclick="deployAllPlayers()" title="Place all 10 players onto the arena"
+        class="px-2.5 py-1.5 rounded-lg bg-aionCyan/15 hover:bg-aionCyan/25 text-aionCyan border border-aionCyan/40 text-xs font-semibold transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span>Deploy 10</span>
+      </button>
+
+      <button onclick="loadLudraPreset()" title="Reset to Abyssal Forge: Ludra template"
+        class="px-2.5 py-1.5 rounded-lg bg-card hover:bg-slate-800 text-slate-200 border border-borderDark text-xs font-medium transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-aionGold" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        <span>Ludra Preset</span>
+      </button>
+
+      <button onclick="exportCurrentSlidePNG()" title="Download current slide as PNG for Discord"
+        class="px-2.5 py-1.5 rounded-lg bg-card hover:bg-slate-800 text-slate-200 border border-borderDark text-xs font-medium transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        <span>Export PNG</span>
+      </button>
+
+      <button onclick="exportJSON()" title="Save full plan file (.json)"
+        class="px-2.5 py-1.5 rounded-lg bg-card hover:bg-slate-800 text-slate-200 border border-borderDark text-xs font-medium transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        <span>Save JSON</span>
+      </button>
+
+      <label title="Load saved plan (.json)"
+        class="cursor-pointer px-2.5 py-1.5 rounded-lg bg-card hover:bg-slate-800 text-slate-200 border border-borderDark text-xs font-medium transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        <span>Load JSON</span>
+        <input type="file" id="json-file-input" accept=".json" class="hidden" onchange="importJSON(event)" />
+      </label>
+
+      <div class="h-5 w-px bg-borderDark mx-0.5 hidden sm:block"></div>
+
+      <button id="leader-mode-btn" onclick="toggleLeaderMode()" title="Hide side panels and use laser pointer for Discord screen share"
+        class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold shadow-lg shadow-cyan-950/50 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"/></svg>
+        <span id="leader-mode-label">Leader Mode</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN 3-COLUMN WORKSPACE -->
+  <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- LEFT SIDEBAR: 10-PLAYER SANCTUARY ROSTER (PARTY 1 & PARTY 2) -->
+    <aside id="left-sidebar" class="w-full lg:w-72 bg-panel border-b lg:border-b-0 lg:border-r border-borderDark flex flex-col shrink-0 z-20">
+      <div class="p-3 border-b border-borderDark flex items-center justify-between">
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Sanctuary Roster (10)</h2>
+          <p class="text-[11px] text-slate-400">Click dot to place/recall on arena</p>
+        </div>
+        <span class="text-[11px] font-mono bg-card px-2 py-0.5 rounded border border-borderDark text-aionCyan">5 + 5</span>
+      </div>
+
+      <div id="roster-container" class="flex-1 overflow-y-auto p-2.5 space-y-3 max-h-64 lg:max-h-none">
+        <!-- Populated dynamically by JS -->
+      </div>
+
+      <!-- Quick Composition Synergy Bar -->
+      <div class="p-2.5 bg-card/70 border-t border-borderDark text-[11px] text-slate-400 flex items-center justify-between">
+        <span>Active on Slide:</span>
+        <span id="active-player-count" class="font-mono font-bold text-white">0 / 10</span>
+      </div>
+    </aside>
+
+    <!-- CENTER WORKSPACE: TOOLBAR + TALL SQUARE TACTICAL ARENA + SLIDE DECK -->
+    <main class="flex-1 flex flex-col bg-obsidian min-w-0 relative">
+
+      <!-- DRAWING & INTERACTION TOOLBAR -->
+      <div id="editor-toolbar" class="bg-panel/90 border-b border-borderDark px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 z-20">
+        <!-- Tools -->
+        <div class="flex items-center gap-1 flex-wrap">
+          <button data-tool="select" onclick="setTool('select')" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-aionCyan text-obsidian shadow">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2z"/></svg>
+            <span>Move</span>
+          </button>
+          <button data-tool="pen" onclick="setTool('pen')" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 bg-card text-slate-300 hover:text-white border border-borderDark">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+            <span>Pen</span>
+          </button>
+          <button data-tool="arrow" onclick="setTool('arrow')" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 bg-card text-slate-300 hover:text-white border border-borderDark">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+            <span>Arrow</span>
+          </button>
+          <button data-tool="dashed" onclick="setTool('dashed')" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 bg-card text-slate-300 hover:text-white border border-borderDark">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h2m4 0h2m4 0h2"/></svg>
+            <span>Path</span>
+          </button>
+          <button data-tool="tether" onclick="setTool('tether')" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 bg-card text-slate-300 hover:text-white border border-borderDark">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+            <span>Tether</span>
+          </button>
+          <button data-tool="eraser" onclick="setTool('eraser')" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 bg-card text-slate-300 hover:text-white border border-borderDark" title="Click any individual line, arrow, or tether to erase it (Shortcut: E)">
+            <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            <span>Erase Line</span>
+          </button>
+          <button data-tool="ping" onclick="setTool('ping')" class="tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 bg-card text-slate-300 hover:text-white border border-borderDark">
+            <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            <span>Ping</span>
+          </button>
+        </div>
+
+        <!-- Brush Colors & Thickness -->
+        <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1 bg-card px-2 py-1 rounded-lg border border-borderDark">
+            <button onclick="setBrushColor('#06b6d4')" class="color-swatch w-4 h-4 rounded-full bg-cyan-500 ring-2 ring-white" data-color="#06b6d4" title="Cyan (Party 1 / Safe)"></button>
+            <button onclick="setBrushColor('#ef4444')" class="color-swatch w-4 h-4 rounded-full bg-red-500" data-color="#ef4444" title="Red (Danger / Boss)"></button>
+            <button onclick="setBrushColor('#f59e0b')" class="color-swatch w-4 h-4 rounded-full bg-amber-500" data-color="#f59e0b" title="Amber (Party 2 / Stack)"></button>
+            <button onclick="setBrushColor('#10b981')" class="color-swatch w-4 h-4 rounded-full bg-emerald-500" data-color="#10b981" title="Emerald (Heal / Green)"></button>
+            <button onclick="setBrushColor('#a855f7')" class="color-swatch w-4 h-4 rounded-full bg-purple-500" data-color="#a855f7" title="Purple (Tether / Debuff)"></button>
+            <button onclick="setBrushColor('#f8fafc')" class="color-swatch w-4 h-4 rounded-full bg-slate-100" data-color="#f8fafc" title="White"></button>
+          </div>
+
+          <select id="stroke-width-select" onchange="appState.strokeWidth = Number(this.value)"
+            class="bg-card border border-borderDark rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none">
+            <option value="2.5">Thin</option>
+            <option value="4" selected>Normal</option>
+            <option value="7">Thick</option>
+          </select>
+
+          <button id="snap-toggle-btn" onclick="toggleSnapGrid()" title="Snap tokens to 12.5px grid"
+            class="px-2 py-1 rounded-lg bg-card border border-borderDark text-xs text-slate-300 hover:text-white flex items-center gap-1">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+            <span class="hidden sm:inline">Snap</span>
+          </button>
+
+          <button onclick="undoAction()" title="Undo (Ctrl+Z)"
+            class="p-1.5 rounded-lg bg-card hover:bg-slate-800 border border-borderDark text-slate-300">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+          </button>
+
+          <button onclick="deleteSelected()" title="Delete Selected Object (Del)"
+            class="p-1.5 rounded-lg bg-card hover:bg-rose-950/60 border border-borderDark text-rose-400">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>
+
+          <button onclick="clearDrawings()" title="Clear all drawn lines & arrows on this slide"
+            class="px-2 py-1 rounded-lg bg-card hover:bg-rose-950/60 border border-borderDark text-xs text-rose-300">
+            Clear Ink
+          </button>
+        </div>
+      </div>
+
+      <!-- ARENA STAGE CONTAINER -->
+      <div class="flex-1 flex items-center justify-center p-2 sm:p-4 overflow-auto relative">
+        <div id="tactical-stage"
+          style="max-width: 820px;"
+          class="relative w-full aspect-[1000/850] tactical-grid-bg border-2 border-borderDark rounded-xl shadow-2xl overflow-hidden transition-all duration-150">
+
+          <!-- LAYER 1: BASE ARENA & AoE MECHANICS SVG -->
+          <svg id="arena-svg" viewBox="0 0 1000 850" class="absolute inset-0 w-full h-full pointer-events-none">
+            <g id="arena-backdrop-layer"></g>
+            <g id="aoe-shapes-layer"></g>
+          </svg>
+
+          <!-- LAYER 2: INTERACTIVE 6x6 BINGO BOARD OVERLAY -->
+          <div id="bingo-overlay" class="hidden absolute z-10"
+            style="left: 55%; top: 18%; width: 39%; aspect-ratio: 1 / 1;">
+            <div class="w-full h-full bg-panel/90 border-2 border-amber-500/50 rounded-lg p-2 flex flex-col shadow-2xl">
+              <div class="flex items-center justify-between text-[10px] sm:text-xs font-bold text-amber-300 mb-1 px-0.5">
+                <span>6×6 BINGO BOARD (CLICK TILES)</span>
+                <button onclick="resetBingoBoard()" class="text-[10px] text-slate-400 hover:text-white underline">Reset Grid</button>
+              </div>
+              <div class="flex justify-between text-[9px] font-mono text-slate-400 px-1 mb-1">
+                <span class="text-cyan-400">◀ Cols 1–3: PARTY 1</span>
+                <span class="text-amber-400">Cols 4–6: PARTY 2 ▶</span>
+              </div>
+              <div id="bingo-grid-cells" class="flex-1 grid grid-cols-6 grid-rows-6 gap-1">
+                <!-- 36 interactive tiles generated by JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- LAYER 3: INTERACTIVE TOKENS, BOSSES & WORLD MARKERS -->
+          <div id="tokens-layer" class="absolute inset-0 z-20 pointer-events-none"></div>
+
+          <!-- LAYER 4: TOP SVG OVERLAY FOR ARROWS, PEN STROKES, TETHERS & ALIGNMENT GUIDES -->
+          <svg id="top-drawings-svg" viewBox="0 0 1000 850" class="absolute inset-0 w-full h-full z-25 pointer-events-none">
+            <defs>
+              <marker id="arrowhead-cyan" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#06b6d4" />
+              </marker>
+              <marker id="arrowhead-red" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#ef4444" />
+              </marker>
+              <marker id="arrowhead-amber" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#f59e0b" />
+              </marker>
+              <marker id="arrowhead-emerald" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#10b981" />
+              </marker>
+              <marker id="arrowhead-purple" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#a855f7" />
+              </marker>
+              <marker id="arrowhead-white" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                <polygon points="0 0, 8 3, 0 6" fill="#f8fafc" />
+              </marker>
+            </defs>
+            <g id="alignment-guides-layer"></g>
+            <g id="drawings-layer"></g>
+          </svg>
+
+          <!-- LAYER 5: TACTICAL CALLOUT / PHASE NOTES OVERLAY -->
+          <div class="absolute bottom-2.5 right-2.5 z-30 w-64 sm:w-80 bg-obsidian/90 backdrop-blur border border-borderDark rounded-lg p-2 shadow-xl">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-aionGold flex items-center gap-1">
+                <span>📜</span> Tactical Notes
+              </span>
+              <span id="slide-counter-badge" class="text-[10px] font-mono text-slate-400">Slide 1/4</span>
+            </div>
+            <textarea id="slide-notes-input" rows="2"
+              oninput="updateCurrentSlideNotes(this.value)"
+              placeholder="Write mechanics callouts (e.g., Party 1 West Reactor, 50% Bingo lines)..."
+              class="w-full bg-card/80 border border-borderDark rounded p-1.5 text-xs text-slate-200 focus:outline-none focus:border-aionCyan resize-none"></textarea>
+          </div>
+
+          <!-- LEADER MODE HINT BADGE -->
+          <div id="leader-hint-badge" class="hidden absolute top-2.5 left-2.5 z-30 bg-cyan-950/90 border border-cyan-500/50 text-cyan-200 px-3 py-1 rounded-full text-xs font-semibold shadow-lg">
+            📡 Leader Mode Active — Click anywhere on the map to Laser Ping!
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM PHASE / SLIDE TIMELINE -->
+      <div class="bg-panel border-t border-borderDark px-3 py-2 flex items-center gap-2 z-20 shrink-0">
+        <!-- Scroll Left Button -->
+        <button onclick="scrollSlidesBar(-240)" title="Scroll phases left"
+          class="p-1.5 rounded-lg bg-card hover:bg-slate-800 border border-borderDark text-slate-300 hover:text-white shrink-0 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+
+        <!-- Scrollable Phase Tabs Container -->
+        <div id="slides-scroll-container" class="flex-1 min-w-0 overflow-x-auto pb-1">
+          <div id="slides-bar" class="flex items-center gap-1.5 w-max">
+            <!-- Slide tabs generated by JS -->
+          </div>
+        </div>
+
+        <!-- Scroll Right Button -->
+        <button onclick="scrollSlidesBar(240)" title="Scroll phases right"
+          class="p-1.5 rounded-lg bg-card hover:bg-slate-800 border border-borderDark text-slate-300 hover:text-white shrink-0 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </button>
+
+        <div class="h-5 w-px bg-borderDark mx-0.5 shrink-0"></div>
+
+        <button onclick="addNewSlide()"
+          class="px-2.5 py-1.5 rounded-lg bg-card hover:bg-slate-800 border border-dashed border-slate-600 text-xs font-semibold text-slate-300 hover:text-white transition shrink-0 flex items-center gap-1">
+          <span>+ Arena Phase</span>
+        </button>
+
+        <button onclick="addNewBingoSlide()"
+          class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-semibold text-amber-300 hover:text-amber-200 transition shrink-0 flex items-center gap-1">
+          <span>+ Bingo Phase</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR: ARENA SIZE, BOSS OBJECTS, AOE & ALL 15 WORLD MARKERS -->
+    <aside id="right-sidebar" class="w-full lg:w-72 bg-panel border-t lg:border-t-0 lg:border-l border-borderDark flex flex-col shrink-0 z-20">
+      <div class="p-3 border-b border-borderDark">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Arena & World Markers</h2>
+        <p class="text-[11px] text-slate-400">Resize arena or spawn markers</p>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-3 space-y-4 max-h-72 lg:max-h-none">
+        <!-- Arena Layout & Size Controls -->
+        <div class="space-y-2.5 bg-card/50 border border-borderDark rounded-lg p-2.5">
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Arena Layout</label>
+            <select id="arena-template-select" onchange="changeArenaTemplate(this.value)"
+              class="w-full bg-card border border-borderDark rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-aionCyan">
+              <option value="ludra_forge">Abyssal Forge: Ludra (Reactors)</option>
+              <option value="bingo_only">6×6 Bingo Phase (Dedicated Board)</option>
+              <option value="ludra_bingo">Ludra: Arena + Side 6×6 Bingo</option>
+              <option value="circle_sanctuary">Circular Sanctuary Arena</option>
+              <option value="square_grid">Blank Tactical Grid</option>
+            </select>
+          </div>
+
+          <!-- Back Arena (Stage) Size Slider -->
+          <div>
+            <div class="flex items-center justify-between text-[11px] mb-1">
+              <span class="font-semibold text-slate-300">Back Arena Size</span>
+              <span id="stage-size-val" class="font-mono text-aionCyan">820px</span>
+            </div>
+            <input id="stage-size-slider" type="range" min="520" max="1150" step="10" value="820"
+              oninput="updateStageSize(this.value)"
+              class="w-full accent-cyan-400 cursor-pointer h-1.5 bg-obsidian rounded-lg" />
+          </div>
+
+          <!-- Circle Arena Radius Slider -->
+          <div>
+            <div class="flex items-center justify-between text-[11px] mb-1">
+              <span class="font-semibold text-slate-300">Circle Arena Size</span>
+              <span id="circle-size-val" class="font-mono text-amber-400">330</span>
+            </div>
+            <input id="circle-size-slider" type="range" min="150" max="430" step="5" value="330"
+              oninput="updateCircleArenaSize(this.value)"
+              class="w-full accent-amber-400 cursor-pointer h-1.5 bg-obsidian rounded-lg" />
+          </div>
+        </div>
+
+        <!-- Boss & Ludra Specific Objects -->
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Boss & Ludra Objects</label>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button onclick="spawnToken('boss', 'LUDRA', '#ef4444')"
+              class="flex items-center gap-2 p-2 rounded-lg bg-card hover:bg-slate-800 border border-borderDark text-xs font-medium text-left transition">
+              <span class="w-5 h-5 rounded-full bg-red-600/30 border border-red-500 flex items-center justify-center text-red-400 font-bold text-[10px]">💀</span>
+              <span>Boss (Ludra)</span>
+            </button>
+            <button onclick="spawnToken('reactor', 'REACTOR', '#06b6d4')"
+              class="flex items-center gap-2 p-2 rounded-lg bg-card hover:bg-slate-800 border border-borderDark text-xs font-medium text-left transition">
+              <span class="w-5 h-5 rounded-full bg-cyan-600/30 border border-cyan-500 flex items-center justify-center text-cyan-300 font-bold text-[10px]">⚡</span>
+              <span>Reactor</span>
+            </button>
+            <button onclick="spawnToken('orb_red', 'RED ORB', '#ef4444')"
+              class="flex items-center gap-2 p-2 rounded-lg bg-card hover:bg-slate-800 border border-borderDark text-xs font-medium text-left transition">
+              <span class="w-5 h-5 rounded-full bg-red-500/40 border border-red-400 flex items-center justify-center text-red-200 text-[10px]">🔴</span>
+              <span>Red Orb</span>
+            </button>
+            <button onclick="spawnToken('orb_blue', 'BLUE ORB', '#3b82f6')"
+              class="flex items-center gap-2 p-2 rounded-lg bg-card hover:bg-slate-800 border border-borderDark text-xs font-medium text-left transition">
+              <span class="w-5 h-5 rounded-full bg-blue-500/40 border border-blue-400 flex items-center justify-center text-blue-200 text-[10px]">🔵</span>
+              <span>Blue Orb</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- AoE & Danger Zones -->
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">AoE & Mechanics</label>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button onclick="spawnAoE('circle')"
+              class="flex items-center gap-2 p-2 rounded-lg bg-card hover:bg-slate-800 border border-borderDark text-xs font-medium transition">
+              <span class="w-4 h-4 rounded-full border-2 border-red-500 bg-red-500/20"></span>
+              <span>Circle AoE</span>
+            </button>
+            <button onclick="spawnAoE('donut')"
+              class="flex items-center gap-2 p-2 rounded-lg bg-card hover:bg-slate-800 border border-borderDark text-xs font-medium transition">
+              <span class="w-4 h-4 rounded-full border-4 border-amber-500"></span>
+              <span>Donut Safe</span>
+            </button>
+            <button onclick="spawnAoE('cone')"
+              class="flex items-center gap-2 p-2 rounded-lg bg-card hover:bg-slate-800 border border-borderDark text-xs font-medium transition">
+              <span class="text-orange-400 font-bold text-xs">▲</span>
+              <span>Cleave Cone</span>
+            </button>
+            <button onclick="spawnAoE('line')"
+              class="flex items-center gap-2 p-2 rounded-lg bg-card hover:bg-slate-800 border border-borderDark text-xs font-medium transition">
+              <span class="w-4 h-2 bg-purple-500/40 border border-purple-400"></span>
+              <span>Line Laser</span>
+            </button>
+            <button onclick="spawnToken('stack', 'STACK', '#f59e0b')"
+              class="flex items-center gap-2 p-2 rounded-lg bg-card hover:bg-slate-800 border border-borderDark text-xs font-medium transition">
+              <span class="text-amber-400 font-bold text-xs">❖</span>
+              <span>Stack (In)</span>
+            </button>
+            <button onclick="spawnToken('spread', 'SPREAD', '#22d3ee')"
+              class="flex items-center gap-2 p-2 rounded-lg bg-card hover:bg-slate-800 border border-borderDark text-xs font-medium transition">
+              <span class="text-cyan-400 font-bold text-xs">✥</span>
+              <span>Spread (Out)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ALL 15 OFFICIAL AION 2 WORLD MARKERS -->
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">World Markers (Aion 2)</label>
+          <div id="world-markers-palette" class="grid grid-cols-5 gap-1.5 bg-card/60 p-2 rounded-lg border border-borderDark">
+            <!-- 15 World Markers (1-12, Green Arrow, Purple Star, Red Ban) rendered by JS -->
+          </div>
+          <!-- Custom Text Callout -->
+          <div class="mt-2 flex gap-1.5">
+            <input id="custom-label-input" type="text" placeholder="e.g. Safe Spot / Kite"
+              class="flex-1 bg-card border border-borderDark rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-aionCyan" />
+            <button onclick="spawnCustomText()"
+              class="px-2.5 py-1 rounded-lg bg-aionCyan/20 hover:bg-aionCyan/30 text-aionCyan border border-aionCyan/40 text-xs font-semibold">
+              + Text
+            </button>
+          </div>
+        </div>
+
+        <!-- Selected Object Inspector -->
+        <div id="object-inspector" class="hidden bg-card border border-aionCyan/40 rounded-lg p-2.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase text-aionCyan">Selected Object</span>
+            <button onclick="deleteSelected()" class="text-[11px] text-rose-400 hover:underline">Delete</button>
+          </div>
+          <div id="inspector-controls" class="space-y-2 text-xs"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- STATIC COLLABORATION ROOM MODAL (Works in Google Sites via PeerJS + Discord Plan Codes) -->
+  <div id="static-room-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-panel border border-borderDark rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-borderDark pb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+          <h3 class="text-base font-bold text-white">Static Live Room & Discord Share</h3>
+        </div>
+        <button onclick="closeStaticRoomModal()" class="text-slate-400 hover:text-white p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Active Room View (Shown when connected) -->
+      <div id="room-active-view" class="hidden space-y-3">
+        <div class="bg-card border border-emerald-500/40 rounded-xl p-3.5 text-center space-y-2">
+          <p class="text-[11px] uppercase tracking-wider font-bold text-emerald-400">Live Static Room Code</p>
+          <div class="flex items-center justify-center gap-2">
+            <span id="modal-room-code-display" class="font-mono text-2xl font-extrabold tracking-widest text-white bg-obsidian px-4 py-1.5 rounded-lg border border-borderDark">------</span>
+            <button onclick="copyRoomCode()" class="px-3 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition">
+              Copy Code
+            </button>
+          </div>
+          <p id="peer-connection-count" class="text-xs text-slate-400">Waiting for static members to join...</p>
+        </div>
+
+        <button onclick="leaveStaticRoom()" class="w-full py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 text-xs font-semibold transition">
+          Disconnect from Live Room
+        </button>
+      </div>
+
+      <!-- Lobby View (Shown when disconnected) -->
+      <div id="room-lobby-view" class="space-y-4">
+        <div class="bg-card/80 border border-borderDark rounded-xl p-3.5 space-y-2">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-aionCyan">1. Host a Live Room (Real-Time)</h4>
+          <p class="text-xs text-slate-400">Generates a 6-character code so your static can watch your drags, 6×6 Bingo clicks & laser pings live.</p>
+          <button id="host-room-btn" onclick="createLiveRoom()" class="w-full py-2 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold shadow transition">
+            Create & Share Current Plan
+          </button>
+        </div>
+
+        <div class="bg-card/80 border border-borderDark rounded-xl p-3.5 space-y-2">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-aionGold">2. Join Static's Live Room</h4>
+          <div class="flex gap-2">
+            <input id="join-room-code-input" type="text" maxlength="6" placeholder="e.g. X7K9P2"
+              class="flex-1 bg-obsidian border border-borderDark rounded-lg px-3 py-2 font-mono text-sm uppercase tracking-widest text-white focus:outline-none focus:border-aionGold" />
+            <button id="join-room-btn" onclick="joinLiveRoom()" class="px-4 py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition">
+              Join
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Instant Offline / Discord Plan Code (Works anytime even after tab closes) -->
+      <div class="border-t border-borderDark pt-3 space-y-2">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-300">3. Instant Discord Plan Code (Anytime Load)</h4>
+        <div class="flex gap-2">
+          <button onclick="copyInstantPlanCode()" class="px-3 py-1.5 rounded-lg bg-card hover:bg-slate-800 border border-borderDark text-xs font-semibold text-cyan-300 shrink-0 transition">
+            Copy Plan Code
+          </button>
+          <input id="paste-plan-code-input" type="text" placeholder="Paste A2P-... code here"
+            class="flex-1 bg-obsidian border border-borderDark rounded-lg px-2.5 py-1.5 font-mono text-xs text-white focus:outline-none focus:border-aionCyan" />
+          <button onclick="loadInstantPlanCode()" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-xs font-bold text-emerald-300 shrink-0 transition">
+            Load
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast-banner" class="fixed bottom-14 left-1/2 -translate-x-1/2 z-50 hidden bg-card border border-aionCyan/60 text-white px-4 py-2 rounded-full text-xs font-semibold shadow-2xl"></div>
+
+  <script>
+    // =========================================================================
+    // AION 2 CLASS DEFINITIONS & OFFICIAL-STYLE EMBLEM SVGs
+    // =========================================================================
+    function getClassEmblemSVG(classKey) {
+      const emblems = {
+        templar: `
+          <svg viewBox="0 0 36 36" class="w-6 h-6">
+            <path d="M18 4 L30 9 V19 C30 26 24.5 30.5 18 33 C11.5 30.5 6 26 6 19 V9 Z" fill="#1e293b" stroke="#e2d1a7" stroke-width="2"/>
+            <path d="M18 8 L26 11.5 V18.5 C26 23.5 22.5 27 18 29 C13.5 27 10 23.5 10 18.5 V11.5 Z" fill="#64748b" stroke="#f8fafc" stroke-width="1.2"/>
+            <path d="M18 8 V29 M10 15.5 H26" stroke="#e2d1a7" stroke-width="1.6"/>
+          </svg>`,
+        gladiator: `
+          <svg viewBox="0 0 36 36" class="w-6 h-6">
+            <path d="M8 11 C6 16 7 22 13 26 M28 11 C30 16 29 22 23 26" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
+            <polygon points="18,4 21,10 20,25 16,25 15,10" fill="#f8fafc" stroke="#d4af37" stroke-width="1"/>
+            <path d="M12 24 H24 M18 25 V32" stroke="#e2d1a7" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>`,
+        assassin: `
+          <svg viewBox="0 0 36 36" class="w-6 h-6">
+            <path d="M9 8 L27 26 M27 8 L9 26" stroke="#f8fafc" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M7 11 L12 6 M29 11 L24 6" stroke="#e2d1a7" stroke-width="2" stroke-linecap="round"/>
+            <polygon points="18,16 25,25 18,22 11,25" fill="#e2d1a7" stroke="#1e293b" stroke-width="0.8"/>
+          </svg>`,
+        ranger: `
+          <svg viewBox="0 0 36 36" class="w-6 h-6">
+            <path d="M8 22 C11 11 25 11 28 22" fill="none" stroke="#f8fafc" stroke-width="2.3" stroke-linecap="round"/>
+            <line x1="8" y1="22" x2="28" y2="22" stroke="#e2d1a7" stroke-width="1.2"/>
+            <line x1="18" y1="6" x2="18" y2="30" stroke="#e2d1a7" stroke-width="2"/>
+            <polygon points="18,4 14.5,10 21.5,10" fill="#f8fafc"/>
+          </svg>`,
+        sorcerer: `
+          <svg viewBox="0 0 36 36" class="w-6 h-6">
+            <polygon points="18,7 22,12 18,17 14,12" fill="#f8fafc" stroke="#e2d1a7" stroke-width="1.2"/>
+            <path d="M6 23 Q12 19 18 25 Q24 19 30 23 L28 28 Q22 24 18 29 Q14 24 8 28 Z" fill="#cbd5e1" stroke="#e2d1a7" stroke-width="1.2"/>
+          </svg>`,
+        spiritmaster: `
+          <svg viewBox="0 0 36 36" class="w-6 h-6">
+            <circle cx="18" cy="18" r="9" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="3 2"/>
+            <polygon points="18,4 21.5,14.5 32,18 21.5,21.5 18,32 14.5,21.5 4,18 14.5,14.5" fill="#f8fafc" stroke="#e2d1a7" stroke-width="1.2"/>
+            <circle cx="18" cy="18" r="3" fill="#1e293b"/>
+          </svg>`,
+        cleric: `
+          <svg viewBox="0 0 36 36" class="w-6 h-6">
+            <path d="M11 9 C6 14 7 24 18 29 C29 24 30 14 25 9" fill="none" stroke="#f8fafc" stroke-width="2.2" stroke-linecap="round"/>
+            <line x1="14" y1="11" x2="14" y2="23" stroke="#e2d1a7" stroke-width="1.5"/>
+            <line x1="18" y1="10" x2="18" y2="25" stroke="#e2d1a7" stroke-width="1.5"/>
+            <line x1="22" y1="11" x2="22" y2="23" stroke="#e2d1a7" stroke-width="1.5"/>
+          </svg>`,
+        chanter: `
+          <svg viewBox="0 0 36 36" class="w-6 h-6">
+            <polygon points="18,5 23,13 18,20 13,13" fill="none" stroke="#f8fafc" stroke-width="2"/>
+            <path d="M9 17 C9 24 14 27 18 30 C22 27 27 24 27 17" fill="none" stroke="#e2d1a7" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="18" cy="13" r="2" fill="#e2d1a7"/>
+          </svg>`
+      };
+      return emblems[classKey] || emblems.templar;
+    }
+
+    const AION_CLASSES = {
+      templar:      { name: 'Templar',      short: 'TEMP', role: 'Tank',    color: '#2563eb' },
+      gladiator:    { name: 'Gladiator',    short: 'GLAD', role: 'DPS',     color: '#dc2626' },
+      assassin:     { name: 'Assassin',     short: 'SIN',  role: 'DPS',     color: '#9333ea' },
+      ranger:       { name: 'Ranger',       short: 'RANG', role: 'DPS',     color: '#16a34a' },
+      sorcerer:     { name: 'Sorcerer',     short: 'SORC', role: 'DPS',     color: '#0284c7' },
+      spiritmaster: { name: 'Spiritmaster', short: 'SM',   role: 'DPS',     color: '#7c3aed' },
+      cleric:       { name: 'Cleric',       short: 'CLER', role: 'Healer',  color: '#d97706' },
+      chanter:      { name: 'Chanter',      short: 'CHAN', role: 'Support', color: '#eab308' }
+    };
+
+    // =========================================================================
+    // ALL 15 OFFICIAL AION 2 WORLD MARKERS (1-12, Green Arrow, Purple Star, Ban)
+    // =========================================================================
+    const AION2_WORLD_MARKERS = [
+      { id: 'wm_1',  kind: 'wm_pin',   label: '1',  color: '#22d3ee' },
+      { id: 'wm_2',  kind: 'wm_pin',   label: '2',  color: '#22d3ee' },
+      { id: 'wm_3',  kind: 'wm_pin',   label: '3',  color: '#22d3ee' },
+      { id: 'wm_4',  kind: 'wm_pin',   label: '4',  color: '#22d3ee' },
+      { id: 'wm_5',  kind: 'wm_pin',   label: '5',  color: '#22d3ee' },
+      { id: 'wm_6',  kind: 'wm_pin',   label: '6',  color: '#22d3ee' },
+      { id: 'wm_7',  kind: 'wm_pin',   label: '7',  color: '#22d3ee' },
+      { id: 'wm_8',  kind: 'wm_pin',   label: '8',  color: '#22d3ee' },
+      { id: 'wm_9',  kind: 'wm_pin',   label: '9',  color: '#22d3ee' },
+      { id: 'wm_10', kind: 'wm_pin',   label: '10', color: '#22d3ee' },
+      { id: 'wm_11', kind: 'wm_pin',   label: '11', color: '#22d3ee' },
+      { id: 'wm_12', kind: 'wm_pin',   label: '12', color: '#22d3ee' },
+      { id: 'wm_arrow', kind: 'wm_arrow', label: 'TARGET', color: '#22c55e' },
+      { id: 'wm_star',  kind: 'wm_star',  label: 'STAR',   color: '#c084fc' },
+      { id: 'wm_ban',   kind: 'wm_ban',   label: 'AVOID',  color: '#ef4444' },
+    ];
+
+    function getWorldMarkerSVG(kind, label, size = 38) {
+      if (kind === 'wm_pin') {
+        const fontSize = label.length > 1 ? 14 : 16;
+        return `
+          <svg width="${size}" height="${size}" viewBox="0 0 40 40" class="drop-shadow-md">
+            <path d="M20 3 C11 3 5 9.5 5 17.5 C5 26 20 37 20 37 C20 37 35 26 35 17.5 C35 9.5 29 3 20 3 Z"
+              fill="#0b111a" stroke="#d6c7a1" stroke-width="2.5"/>
+            <circle cx="20" cy="17.5" r="11" fill="none" stroke="#475569" stroke-width="1"/>
+            <text x="20" y="23" text-anchor="middle" fill="#22d3ee" font-family="Georgia, serif" font-weight="bold" font-size="${fontSize}">${label}</text>
+          </svg>`;
+      }
+      if (kind === 'wm_arrow') {
+        return `
+          <svg width="${size}" height="${size}" viewBox="0 0 40 40" class="drop-shadow-md">
+            <polygon points="20,36 7,12 20,18 33,12" fill="#22c55e" stroke="#052e16" stroke-width="2"/>
+            <polygon points="20,31 12,15 20,19 28,15" fill="#86efac" opacity="0.6"/>
+          </svg>`;
+      }
+      if (kind === 'wm_star') {
+        return `
+          <svg width="${size}" height="${size}" viewBox="0 0 40 40" class="drop-shadow-md">
+            <polygon points="20,3 25,15 37,20 25,25 20,37 15,25 3,20 15,15" fill="#c084fc" stroke="#3b0764" stroke-width="2"/>
+            <polygon points="20,9 23,17 31,20 23,23 20,31 17,23 9,20 17,17" fill="#f3e8ff" opacity="0.75"/>
+          </svg>`;
+      }
+      return `
+        <svg width="${size}" height="${size}" viewBox="0 0 40 40" class="drop-shadow-md">
+          <circle cx="20" cy="20" r="14" fill="none" stroke="#ef4444" stroke-width="4.5"/>
+          <line x1="9" y1="31" x2="31" y2="9" stroke="#ef4444" stroke-width="4.5" stroke-linecap="round"/>
+          <circle cx="20" cy="20" r="14" fill="none" stroke="#450a0a" stroke-width="1.2"/>
+        </svg>`;
+    }
+
+    // =========================================================================
+    // APPLICATION STATE
+    // =========================================================================
+    let appState = {
+      planTitle: 'Abyssal Forge: Ludra (Eternal)',
+      currentSlideIndex: 0,
+      tool: 'select',
+      brushColor: '#06b6d4',
+      strokeWidth: 4,
+      snapToGrid: false,
+      leaderMode: false,
+      stageMaxWidth: 820,
+      selectedItem: null,
+      roster: [],
+      slides: [],
+      undoStack: []
+    };
+
+    const STAGE_CENTER_Y = 415;
+    const STAGE_HEIGHT = 850;
+
+    // =========================================================================
+    // LIVE ROOM COLLABORATION (PeerJS WebRTC for Google Sites + Discord Codes)
+    // =========================================================================
+    let liveRoom = {
+      peer: null,
+      code: null,
+      isHost: false,
+      connected: false,
+      connections: [],
+      hostConn: null,
+      applyingRemote: false,
+      syncTimer: null
+    };
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function openStaticRoomModal() {
+      document.getElementById('static-room-modal').classList.remove('hidden');
+      updateRoomModalUI();
+    }
+
+    function closeStaticRoomModal() {
+      document.getElementById('static-room-modal').classList.add('hidden');
+    }
+
+    function updateRoomModalUI() {
+      const activeView = document.getElementById('room-active-view');
+      const lobbyView = document.getElementById('room-lobby-view');
+      const statusDot = document.getElementById('room-status-dot');
+      const statusLabel = document.getElementById('room-status-label');
+      const countEl = document.getElementById('peer-connection-count');
+
+      if (liveRoom.connected && liveRoom.code) {
+        activeView.classList.remove('hidden');
+        lobbyView.classList.add('hidden');
+        document.getElementById('modal-room-code-display').textContent = liveRoom.code;
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
+        statusLabel.textContent = liveRoom.code;
+        statusLabel.className = 'font-mono font-bold text-emerald-300';
+
+        if (liveRoom.isHost) {
+          const peers = liveRoom.connections.filter(c => c.open).length;
+          countEl.textContent = peers > 0
+            ? `${peers} static member${peers === 1 ? '' : 's'} connected live`
+            : 'Room is LIVE! Share this code with your static.';
+        } else {
+          countEl.textContent = 'Connected live to Static Leader';
+        }
+      } else {
+        activeView.classList.add('hidden');
+        lobbyView.classList.remove('hidden');
+        statusDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+        statusLabel.textContent = 'LOCAL';
+        statusLabel.className = 'font-mono text-slate-300';
+      }
+    }
+
+    function getSerializableState() {
+      return {
+        planTitle: document.getElementById('plan-title-input').value || appState.planTitle,
+        currentSlideIndex: appState.currentSlideIndex,
+        roster: appState.roster,
+        slides: appState.slides
+      };
+    }
+
+    function applyReceivedState(data) {
+      if (!data || !Array.isArray(data.slides) || !Array.isArray(data.roster)) return;
+      liveRoom.applyingRemote = true;
+      appState.planTitle = data.planTitle || 'Shared Raid Plan';
+      document.getElementById('plan-title-input').value = appState.planTitle;
+      appState.roster = data.roster;
+      appState.slides = data.slides;
+      if (typeof data.currentSlideIndex === 'number' && data.currentSlideIndex < appState.slides.length) {
+        appState.currentSlideIndex = data.currentSlideIndex;
+      } else {
+        appState.currentSlideIndex = 0;
+      }
+      renderAll();
+      liveRoom.applyingRemote = false;
+    }
+
+    function broadcastPeerMessage(msg) {
+      if (!liveRoom.connected) return;
+      if (liveRoom.isHost) {
+        liveRoom.connections.forEach(conn => {
+          if (conn.open) conn.send(msg);
+        });
+      } else if (liveRoom.hostConn && liveRoom.hostConn.open) {
+        liveRoom.hostConn.send(msg);
+      }
+    }
+
+    function scheduleCloudSync() {
+      if (!liveRoom.connected || liveRoom.applyingRemote) return;
+      clearTimeout(liveRoom.syncTimer);
+      liveRoom.syncTimer = setTimeout(() => {
+        broadcastPeerMessage({ type: 'state_sync', payload: getSerializableState() });
+      }, 90);
+    }
+
+    function createLiveRoom() {
+      if (typeof Peer === 'undefined') {
+        showToast('Live network unavailable — use Copy Plan Code below');
+        return;
+      }
+      const btn = document.getElementById('host-room-btn');
+      btn.textContent = 'Creating Room...';
+      btn.disabled = true;
+
+      if (liveRoom.peer) liveRoom.peer.destroy();
+      const code = generateRoomCode();
+      const peer = new Peer('aion2plan-' + code);
+
+      peer.on('open', () => {
+        liveRoom.peer = peer;
+        liveRoom.code = code;
+        liveRoom.isHost = true;
+        liveRoom.connected = true;
+        liveRoom.connections = [];
+        btn.textContent = 'Create & Share Current Plan';
+        btn.disabled = false;
+        updateRoomModalUI();
+        showToast(`Static Room ${code} is LIVE!`);
+      });
+
+      peer.on('connection', (conn) => {
+        liveRoom.connections.push(conn);
+        conn.on('open', () => {
+          conn.send({ type: 'state_sync', payload: getSerializableState() });
+          updateRoomModalUI();
+          showToast('A static member joined the room!');
+        });
+        conn.on('data', (msg) => {
+          if (msg?.type === 'state_sync') {
+            applyReceivedState(msg.payload);
+            liveRoom.connections.forEach(other => {
+              if (other !== conn && other.open) other.send(msg);
+            });
+          } else if (msg?.type === 'ping') {
+            if (msg.slideIndex === appState.currentSlideIndex) {
+              triggerLaserPing(msg.x, msg.y, false);
+            }
+            liveRoom.connections.forEach(other => {
+              if (other !== conn && other.open) other.send(msg);
+            });
+          }
+        });
+        conn.on('close', () => {
+          liveRoom.connections = liveRoom.connections.filter(c => c !== conn);
+          updateRoomModalUI();
+        });
+      });
+
+      peer.on('error', (err) => {
+        btn.textContent = 'Create & Share Current Plan';
+        btn.disabled = false;
+        if (err.type === 'unavailable-id') {
+          createLiveRoom();
+        } else {
+          showToast('Could not connect live — use Copy Plan Code below');
+        }
+      });
+    }
+
+    function joinLiveRoom() {
+      const code = document.getElementById('join-room-code-input').value.trim().toUpperCase();
+      if (code.length < 4) {
+        showToast('Enter a valid 6-character Room Code');
+        return;
+      }
+      if (typeof Peer === 'undefined') {
+        showToast('Live network unavailable — use Load Plan Code below');
+        return;
+      }
+
+      const btn = document.getElementById('join-room-btn');
+      btn.textContent = 'Joining...';
+      btn.disabled = true;
+
+      if (liveRoom.peer) liveRoom.peer.destroy();
+      const peer = new Peer();
+
+      peer.on('open', () => {
+        const conn = peer.connect('aion2plan-' + code, { reliable: true });
+        const timeout = setTimeout(() => {
+          if (!liveRoom.connected) {
+            btn.textContent = 'Join';
+            btn.disabled = false;
+            showToast(`Room ${code} not found or host offline`);
+          }
+        }, 7000);
+
+        conn.on('open', () => {
+          clearTimeout(timeout);
+          liveRoom.peer = peer;
+          liveRoom.code = code;
+          liveRoom.isHost = false;
+          liveRoom.connected = true;
+          liveRoom.hostConn = conn;
+          btn.textContent = 'Join';
+          btn.disabled = false;
+          updateRoomModalUI();
+          showToast(`Joined Static Room ${code}!`);
+        });
+
+        conn.on('data', (msg) => {
+          if (msg?.type === 'state_sync') {
+            applyReceivedState(msg.payload);
+          } else if (msg?.type === 'ping') {
+            if (msg.slideIndex === appState.currentSlideIndex) {
+              triggerLaserPing(msg.x, msg.y, false);
+            }
+          }
+        });
+
+        conn.on('close', () => {
+          liveRoom.connected = false;
+          liveRoom.code = null;
+          updateRoomModalUI();
+          showToast('Host closed the static room');
+        });
+      });
+
+      peer.on('error', () => {
+        btn.textContent = 'Join';
+        btn.disabled = false;
+        showToast(`Could not reach Room ${code}`);
+      });
+    }
+
+    function leaveStaticRoom() {
+      if (liveRoom.peer) liveRoom.peer.destroy();
+      liveRoom.peer = null;
+      liveRoom.code = null;
+      liveRoom.isHost = false;
+      liveRoom.connected = false;
+      liveRoom.connections = [];
+      liveRoom.hostConn = null;
+      updateRoomModalUI();
+      showToast('Disconnected from live room');
+    }
+
+    function copyRoomCode() {
+      if (!liveRoom.code) return;
+      copyTextToClipboard(liveRoom.code, `Copied Room Code: ${liveRoom.code}`);
+    }
+
+    function copyInstantPlanCode() {
+      try {
+        const jsonStr = JSON.stringify(getSerializableState());
+        const encoded = 'A2P-' + btoa(unescape(encodeURIComponent(jsonStr)));
+        copyTextToClipboard(encoded, 'Copied Discord Plan Code (A2P-...)!');
+      } catch (e) {
+        showToast('Could not encode plan');
+      }
+    }
+
+    function loadInstantPlanCode() {
+      const raw = document.getElementById('paste-plan-code-input').value.trim();
+      if (!raw.startsWith('A2P-')) {
+        showToast('Paste a valid A2P-... code first');
+        return;
+      }
+      try {
+        const jsonStr = decodeURIComponent(escape(atob(raw.slice(4))));
+        const parsed = JSON.parse(jsonStr);
+        applyReceivedState(parsed);
+        scheduleCloudSync();
+        closeStaticRoomModal();
+        showToast('Loaded Raid Plan from code!');
+      } catch (e) {
+        showToast('Invalid or corrupted Plan Code');
+      }
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast(successMsg);
+    }
+
+    // =========================================================================
+    // DEFAULT 10-PLAYER SANCTUARY ROSTER & ABYSSAL FORGE: LUDRA PRESET
+    // =========================================================================
+    function createDefaultRoster() {
+      return [
+        { id: 'p1_1', party: 1, name: 'P1-Tank',  cls: 'templar' },
+        { id: 'p1_2', party: 1, name: 'P1-Heal',  cls: 'cleric' },
+        { id: 'p1_3', party: 1, name: 'P1-Chant', cls: 'chanter' },
+        { id: 'p1_4', party: 1, name: 'P1-Sin',   cls: 'assassin' },
+        { id: 'p1_5', party: 1, name: 'P1-Sorc',  cls: 'sorcerer' },
+        { id: 'p2_1', party: 2, name: 'P2-OT',    cls: 'gladiator' },
+        { id: 'p2_2', party: 2, name: 'P2-Heal',  cls: 'cleric' },
+        { id: 'p2_3', party: 2, name: 'P2-Rang',  cls: 'ranger' },
+        { id: 'p2_4', party: 2, name: 'P2-SM',    cls: 'spiritmaster' },
+        { id: 'p2_5', party: 2, name: 'P2-Glad',  cls: 'gladiator' },
+      ];
+    }
+
+    function createEmptyBingoTiles() {
+      return Array.from({ length: 36 }, (_, i) => ({ index: i, state: 0 }));
+    }
+
+    function loadLudraPreset(silent = false) {
+      appState.roster = createDefaultRoster();
+      appState.currentSlideIndex = 0;
+      appState.selectedItem = null;
+
+      const bingoSample = createEmptyBingoTiles();
+      [1, 8, 14, 15].forEach(idx => bingoSample[idx].state = 1);
+      [22, 28].forEach(idx => bingoSample[idx].state = 2);
+
+      appState.slides = [
+        {
+          id: 'slide_1',
+          title: '1. Base & Reactors',
+          arena: 'ludra_forge',
+          circleRadius: 330,
+          notes: '100%–50% HP: MT faces Ludra North (away from raid). Party 1 covers West Reactor, Party 2 covers East Reactor.',
+          bingoTiles: createEmptyBingoTiles(),
+          aoes: [
+            { id: 'aoe_1', type: 'cone', x: 500, y: 410, size: 220, rotation: 0, color: '#ef4444' }
+          ],
+          tokens: [
+            { id: 'tok_boss1', kind: 'boss', label: 'LUDRA', color: '#ef4444', x: 500, y: 410 },
+            { id: 'tok_r_w', kind: 'reactor', label: 'WEST REACTOR', color: '#06b6d4', x: 215, y: 415 },
+            { id: 'tok_r_e', kind: 'reactor', label: 'EAST REACTOR', color: '#f59e0b', x: 785, y: 415 },
+            { id: 'pt_p1_1', kind: 'player', rosterId: 'p1_1', x: 500, y: 310 },
+            { id: 'pt_p1_2', kind: 'player', rosterId: 'p1_2', x: 420, y: 500 },
+            { id: 'pt_p1_3', kind: 'player', rosterId: 'p1_3', x: 365, y: 445 },
+            { id: 'pt_p1_4', kind: 'player', rosterId: 'p1_4', x: 285, y: 375 },
+            { id: 'pt_p1_5', kind: 'player', rosterId: 'p1_5', x: 285, y: 460 },
+            { id: 'pt_p2_1', kind: 'player', rosterId: 'p2_1', x: 560, y: 355 },
+            { id: 'pt_p2_2', kind: 'player', rosterId: 'p2_2', x: 580, y: 500 },
+            { id: 'pt_p2_3', kind: 'player', rosterId: 'p2_3', x: 715, y: 375 },
+            { id: 'pt_p2_4', kind: 'player', rosterId: 'p2_4', x: 715, y: 460 },
+            { id: 'pt_p2_5', kind: 'player', rosterId: 'p2_5', x: 635, y: 445 },
+          ],
+          drawings: [
+            { id: 'd_1', kind: 'arrow', x1: 365, y1: 445, x2: 250, y2: 415, color: '#06b6d4', strokeWidth: 3.5 },
+            { id: 'd_2', kind: 'arrow', x1: 635, y1: 445, x2: 750, y2: 415, color: '#f59e0b', strokeWidth: 3.5 },
+          ]
+        },
+        {
+          id: 'slide_2',
+          title: '2. Red / Blue Orbs',
+          arena: 'ludra_forge',
+          circleRadius: 330,
+          notes: 'Orb Phase: Party 1 intercepts West Red/Blue Orbs, Party 2 intercepts East Orbs. Regroup in center safe ring for AoE heals.',
+          bingoTiles: createEmptyBingoTiles(),
+          aoes: [
+            { id: 'aoe_donut', type: 'donut', x: 500, y: 415, size: 250, rotation: 0, color: '#f59e0b' }
+          ],
+          tokens: [
+            { id: 'tok_boss2', kind: 'boss', label: 'LUDRA', color: '#ef4444', x: 500, y: 415 },
+            { id: 'tok_orb1', kind: 'orb_red', label: 'RED ORB', color: '#ef4444', x: 245, y: 270 },
+            { id: 'tok_orb2', kind: 'orb_blue', label: 'BLUE ORB', color: '#3b82f6', x: 245, y: 560 },
+            { id: 'tok_orb3', kind: 'orb_red', label: 'RED ORB', color: '#ef4444', x: 755, y: 270 },
+            { id: 'tok_orb4', kind: 'orb_blue', label: 'BLUE ORB', color: '#3b82f6', x: 755, y: 560 },
+            { id: 'pt2_p1_1', kind: 'player', rosterId: 'p1_1', x: 500, y: 340 },
+            { id: 'pt2_p1_2', kind: 'player', rosterId: 'p1_2', x: 450, y: 470 },
+            { id: 'pt2_p1_4', kind: 'player', rosterId: 'p1_4', x: 335, y: 315 },
+            { id: 'pt2_p1_5', kind: 'player', rosterId: 'p1_5', x: 335, y: 515 },
+            { id: 'pt2_p2_1', kind: 'player', rosterId: 'p2_1', x: 550, y: 365 },
+            { id: 'pt2_p2_2', kind: 'player', rosterId: 'p2_2', x: 550, y: 470 },
+            { id: 'pt2_p2_3', kind: 'player', rosterId: 'p2_3', x: 665, y: 315 },
+            { id: 'pt2_p2_4', kind: 'player', rosterId: 'p2_4', x: 665, y: 515 },
+          ],
+          drawings: [
+            { id: 'd2_1', kind: 'dashed', x1: 335, y1: 315, x2: 265, y2: 280, color: '#ef4444', strokeWidth: 3.5 },
+            { id: 'd2_2', kind: 'dashed', x1: 335, y1: 515, x2: 265, y2: 550, color: '#06b6d4', strokeWidth: 3.5 },
+            { id: 'd2_3', kind: 'dashed', x1: 665, y1: 315, x2: 735, y2: 280, color: '#ef4444', strokeWidth: 3.5 },
+            { id: 'd2_4', kind: 'dashed', x1: 665, y1: 515, x2: 735, y2: 550, color: '#06b6d4', strokeWidth: 3.5 },
+          ]
+        },
+        {
+          id: 'slide_3',
+          title: '3. Bingo Phase (50%)',
+          arena: 'bingo_only',
+          circleRadius: 330,
+          notes: '50% HP Dedicated Bingo Board: Party 1 manages Columns 1–3 (Left), Party 2 manages Columns 4–6 (Right). Click tiles to mark safe lines & bombs!',
+          bingoTiles: bingoSample,
+          aoes: [],
+          tokens: [
+            { id: 'pt3_p1_1', kind: 'player', rosterId: 'p1_1', x: 325, y: 240 },
+            { id: 'pt3_p1_2', kind: 'player', rosterId: 'p1_2', x: 325, y: 345 },
+            { id: 'pt3_p1_3', kind: 'player', rosterId: 'p1_3', x: 325, y: 450 },
+            { id: 'pt3_p1_4', kind: 'player', rosterId: 'p1_4', x: 410, y: 240 },
+            { id: 'pt3_p1_5', kind: 'player', rosterId: 'p1_5', x: 410, y: 345 },
+            { id: 'pt3_p2_1', kind: 'player', rosterId: 'p2_1', x: 590, y: 240 },
+            { id: 'pt3_p2_2', kind: 'player', rosterId: 'p2_2', x: 590, y: 345 },
+            { id: 'pt3_p2_3', kind: 'player', rosterId: 'p2_3', x: 675, y: 240 },
+            { id: 'pt3_p2_4', kind: 'player', rosterId: 'p2_4', x: 675, y: 345 },
+            { id: 'pt3_p2_5', kind: 'player', rosterId: 'p2_5', x: 675, y: 450 },
+          ],
+          drawings: []
+        },
+        {
+          id: 'slide_4',
+          title: '4. Color Links (<35%)',
+          arena: 'ludra_forge',
+          circleRadius: 330,
+          notes: 'Below 35% HP (Color Tethers): Matching link pairs collapse onto the South STACK marker. Unlinked players spread along the North arc.',
+          bingoTiles: createEmptyBingoTiles(),
+          aoes: [
+            { id: 'aoe_stack', type: 'circle', x: 500, y: 580, size: 90, rotation: 0, color: '#f59e0b' }
+          ],
+          tokens: [
+            { id: 'tok_boss4', kind: 'boss', label: 'LUDRA', color: '#ef4444', x: 500, y: 390 },
+            { id: 'tok_stk', kind: 'stack', label: 'LINK STACK', color: '#f59e0b', x: 500, y: 580 },
+            { id: 'pt4_p1_1', kind: 'player', rosterId: 'p1_1', x: 500, y: 270 },
+            { id: 'pt4_p1_2', kind: 'player', rosterId: 'p1_2', x: 460, y: 555 },
+            { id: 'pt4_p2_2', kind: 'player', rosterId: 'p2_2', x: 540, y: 555 },
+            { id: 'pt4_p1_4', kind: 'player', rosterId: 'p1_4', x: 350, y: 330 },
+            { id: 'pt4_p2_3', kind: 'player', rosterId: 'p2_3', x: 650, y: 330 },
+            { id: 'pt4_p1_5', kind: 'player', rosterId: 'p1_5', x: 330, y: 465 },
+            { id: 'pt4_p2_4', kind: 'player', rosterId: 'p2_4', x: 670, y: 465 },
+          ],
+          drawings: [
+            { id: 'd4_1', kind: 'tether', x1: 460, y1: 555, x2: 540, y2: 555, color: '#a855f7', strokeWidth: 4.5 },
+            { id: 'd4_2', kind: 'arrow', x1: 350, y1: 330, x2: 470, y2: 540, color: '#f59e0b', strokeWidth: 3 },
+            { id: 'd4_3', kind: 'arrow', x1: 650, y1: 330, x2: 530, y2: 540, color: '#f59e0b', strokeWidth: 3 },
+          ]
+        }
+      ];
+
+      renderAll();
+      scheduleCloudSync();
+      if (!silent) showToast('Loaded Abyssal Forge: Ludra (Eternal) 10P preset');
+    }
+
+    function getCurrentSlide() {
+      return appState.slides[appState.currentSlideIndex];
+    }
+
+    // =========================================================================
+    // RENDERING PIPELINE
+    // =========================================================================
+    function renderAll() {
+      renderWorldMarkersPalette();
+      renderRoster();
+      renderSlidesBar();
+      renderArenaBackdrop();
+      renderAoEShapes();
+      renderBingoBoard();
+      renderTokens();
+      renderDrawings();
+      renderInspector();
+      updateNotesAndHeader();
+    }
+
+    function renderWorldMarkersPalette() {
+      const container = document.getElementById('world-markers-palette');
+      if (!container) return;
+      container.innerHTML = AION2_WORLD_MARKERS.map(wm => `
+        <button onclick="spawnToken('${wm.kind}', '${wm.label}', '${wm.color}')"
+          title="Spawn World Marker: ${wm.label}"
+          class="p-1.5 rounded bg-obsidian hover:bg-slate-800 border border-borderDark flex items-center justify-center transition hover:scale-105">
+          ${getWorldMarkerSVG(wm.kind, wm.label, 28)}
+        </button>
+      `).join('');
+    }
+
+    function updateNotesAndHeader() {
+      const slide = getCurrentSlide();
+      document.getElementById('slide-notes-input').value = slide.notes || '';
+      document.getElementById('slide-counter-badge').textContent = `Slide ${appState.currentSlideIndex + 1}/${appState.slides.length}`;
+      document.getElementById('arena-template-select').value = slide.arena || 'ludra_forge';
+
+      const r = slide.circleRadius || 330;
+      const circleSlider = document.getElementById('circle-size-slider');
+      const circleVal = document.getElementById('circle-size-val');
+      if (circleSlider && circleVal) {
+        circleSlider.value = r;
+        circleVal.textContent = r;
+      }
+
+      const stageSlider = document.getElementById('stage-size-slider');
+      const stageVal = document.getElementById('stage-size-val');
+      if (stageSlider && stageVal) {
+        stageSlider.value = appState.stageMaxWidth;
+        stageVal.textContent = `${appState.stageMaxWidth}px`;
+      }
+      document.getElementById('tactical-stage').style.maxWidth = `${appState.stageMaxWidth}px`;
+    }
+
+    function updateStageSize(px) {
+      appState.stageMaxWidth = Number(px);
+      document.getElementById('tactical-stage').style.maxWidth = `${appState.stageMaxWidth}px`;
+      document.getElementById('stage-size-val').textContent = `${appState.stageMaxWidth}px`;
+    }
+
+    function updateCircleArenaSize(radius) {
+      const slide = getCurrentSlide();
+      slide.circleRadius = Number(radius);
+      document.getElementById('circle-size-val').textContent = slide.circleRadius;
+      renderArenaBackdrop();
+      scheduleCloudSync();
+    }
+
+    // 1. Render Sanctuary Roster (Party 1 & Party 2)
+    function renderRoster() {
+      const container = document.getElementById('roster-container');
+      const slide = getCurrentSlide();
+      const placedIds = new Set(slide.tokens.filter(t => t.kind === 'player').map(t => t.rosterId));
+      document.getElementById('active-player-count').textContent = `${placedIds.size} / 10`;
+
+      container.innerHTML = [1, 2].map(partyNum => {
+        const members = appState.roster.filter(m => m.party === partyNum);
+        const partyBadgeColor = partyNum === 1 ? 'text-cyan-400 border-cyan-500/30 bg-cyan-500/10' : 'text-amber-400 border-amber-500/30 bg-amber-500/10';
+        return `
+          <div class="bg-card/60 border border-borderDark rounded-xl p-2 space-y-1.5">
+            <div class="flex items-center justify-between px-1">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded border ${partyBadgeColor}">
+                Group ${partyNum} (Party ${partyNum})
+              </span>
+              <span class="text-[10px] text-slate-400">${members.filter(m => placedIds.has(m.id)).length}/5 on map</span>
+            </div>
+            <div class="space-y-1">
+              ${members.map(m => {
+                const clsInfo = AION_CLASSES[m.cls] || AION_CLASSES.templar;
+                const isOnMap = placedIds.has(m.id);
+                return `
+                  <div class="flex items-center gap-1.5 bg-obsidian/90 border border-borderDark rounded-lg px-2 py-1 hover:border-slate-600 transition">
+                    <div class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 border border-white/20" style="background:${clsInfo.color}33">
+                      ${getClassEmblemSVG(m.cls)}
+                    </div>
+                    <input type="text" value="${m.name}"
+                      onchange="updateRosterName('${m.id}', this.value)"
+                      class="w-full min-w-0 bg-transparent text-xs font-semibold text-white focus:outline-none focus:text-aionCyan" />
+                    <select onchange="updateRosterClass('${m.id}', this.value)"
+                      class="bg-card border border-borderDark rounded px-1 py-0.5 text-[10px] font-mono text-slate-300 focus:outline-none">
+                      ${Object.entries(AION_CLASSES).map(([key, val]) =>
+                        `<option value="${key}" ${m.cls === key ? 'selected' : ''}>${val.short}</option>`
+                      ).join('')}
+                    </select>
+                    <button onclick="togglePlayerOnArena('${m.id}')"
+                      title="${isOnMap ? 'Remove from arena' : 'Place on arena'}"
+                      class="w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition ${isOnMap ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-slate-800 text-slate-500 hover:text-white'}">
+                      <span class="w-2 h-2 rounded-full ${isOnMap ? 'bg-emerald-400' : 'bg-slate-600'}"></span>
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 2. Render Bottom Phase Slides Bar
+    function scrollSlidesBar(deltaX) {
+      const container = document.getElementById('slides-scroll-container');
+      if (container) {
+        container.scrollBy({ left: deltaX, behavior: 'smooth' });
+      }
+    }
+
+    function renderSlidesBar() {
+      const bar = document.getElementById('slides-bar');
+      bar.innerHTML = appState.slides.map((s, idx) => {
+        const active = idx === appState.currentSlideIndex;
+        const isBingo = s.arena === 'bingo_only' || s.arena === 'ludra_bingo';
+        return `
+          <div id="slide-tab-${idx}" onclick="switchSlide(${idx})"
+            class="group cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition shrink-0 ${
+              active
+                ? 'bg-aionCyan/20 border-aionCyan text-white shadow'
+                : 'bg-card border-borderDark text-slate-400 hover:text-slate-200'
+            }">
+            <span class="font-mono text-[10px] px-1 rounded ${active ? 'bg-aionCyan text-obsidian font-bold' : 'bg-obsidian text-slate-400'}">${idx + 1}</span>
+            ${isBingo ? '<span class="text-amber-400 text-[10px]">▦</span>' : ''}
+            <input type="text" value="${s.title}"
+              onclick="event.stopPropagation()"
+              onchange="renameSlide(${idx}, this.value)"
+              class="bg-transparent focus:outline-none w-28 truncate ${active ? 'text-white' : 'text-slate-300'}" />
+            ${appState.slides.length > 1 ? `
+              <button onclick="event.stopPropagation(); deleteSlide(${idx})" title="Delete Slide"
+                class="opacity-50 group-hover:opacity-100 hover:text-rose-400 ml-0.5">×</button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      const activeTab = document.getElementById(`slide-tab-${appState.currentSlideIndex}`);
+      if (activeTab) {
+        activeTab.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+      }
+    }
+
+    // 3. Render Arena Backdrop SVG (Supports customizable circle radius & dedicated Bingo board)
+    function renderArenaBackdrop() {
+      const layer = document.getElementById('arena-backdrop-layer');
+      const slide = getCurrentSlide();
+      const arena = slide.arena || 'ludra_forge';
+      const R = slide.circleRadius || 330;
+
+      if (arena === 'square_grid') {
+        layer.innerHTML = `
+          <rect x="40" y="40" width="920" height="770" rx="16" fill="rgba(15,23,42,0.45)" stroke="rgba(56,189,248,0.28)" stroke-width="2" />
+          <line x1="500" y1="40" x2="500" y2="810" stroke="rgba(56,189,248,0.12)" stroke-dasharray="6 6" />
+          <line x1="40" y1="425" x2="960" y2="425" stroke="rgba(56,189,248,0.12)" stroke-dasharray="6 6" />
+          <text x="500" y="28" text-anchor="middle" fill="#64748b" font-size="13" font-family="JetBrains Mono" font-weight="bold">NORTH</text>
+          <text x="500" y="836" text-anchor="middle" fill="#64748b" font-size="13" font-family="JetBrains Mono" font-weight="bold">SOUTH</text>
+        `;
+        return;
+      }
+
+      if (arena === 'bingo_only') {
+        layer.innerHTML = `
+          <rect x="190" y="55" width="620" height="685" rx="20" fill="rgba(15,23,42,0.55)" stroke="rgba(245,158,11,0.35)" stroke-width="2" />
+          <text x="500" y="38" text-anchor="middle" fill="#fbbf24" font-size="14" font-family="JetBrains Mono" font-weight="bold">SANCTUARY 6×6 BINGO PHASE</text>
+        `;
+        return;
+      }
+
+      if (arena === 'ludra_bingo') {
+        const leftR = Math.min(235, Math.round(R * 0.72));
+        layer.innerHTML = `
+          <circle cx="285" cy="415" r="${leftR}" fill="rgba(15,23,42,0.75)" stroke="rgba(56,189,248,0.45)" stroke-width="3" />
+          <circle cx="285" cy="415" r="${Math.round(leftR * 0.62)}" fill="none" stroke="rgba(56,189,248,0.18)" stroke-width="1.5" stroke-dasharray="6 6" />
+          <line x1="285" y1="${415 - leftR}" x2="285" y2="${415 + leftR}" stroke="rgba(56,189,248,0.14)" />
+          <line x1="${285 - leftR}" y1="415" x2="${285 + leftR}" y2="415" stroke="rgba(56,189,248,0.14)" />
+          <text x="285" y="${415 - leftR - 14}" text-anchor="middle" fill="#38bdf8" font-size="12" font-family="JetBrains Mono" font-weight="bold">NORTH (LUDRA ARENA)</text>
+          <text x="285" y="${415 + leftR + 22}" text-anchor="middle" fill="#64748b" font-size="12" font-family="JetBrains Mono">SOUTH</text>
+        `;
+        return;
+      }
+
+      const innerR = Math.round(R * 0.62);
+      const coreR = Math.round(R * 0.25);
+      const reactorOffset = Math.round(R * 0.86);
+      const reactorZones = arena === 'ludra_forge' ? `
+        <rect x="${500 - reactorOffset - 38}" y="355" width="76" height="120" rx="12" fill="rgba(6,182,212,0.08)" stroke="rgba(6,182,212,0.45)" stroke-width="2" stroke-dasharray="5 4" />
+        <text x="${500 - reactorOffset}" y="343" text-anchor="middle" fill="#22d3ee" font-size="11" font-family="JetBrains Mono" font-weight="bold">PARTY 1 ZONE</text>
+        <rect x="${500 + reactorOffset - 38}" y="355" width="76" height="120" rx="12" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.45)" stroke-width="2" stroke-dasharray="5 4" />
+        <text x="${500 + reactorOffset}" y="343" text-anchor="middle" fill="#fbbf24" font-size="11" font-family="JetBrains Mono" font-weight="bold">PARTY 2 ZONE</text>
+      ` : '';
+
+      layer.innerHTML = `
+        <circle cx="500" cy="415" r="${R}" fill="rgba(15,23,42,0.75)" stroke="rgba(56,189,248,0.45)" stroke-width="3" />
+        <circle cx="500" cy="415" r="${innerR}" fill="none" stroke="rgba(56,189,248,0.18)" stroke-width="1.5" stroke-dasharray="8 6" />
+        <circle cx="500" cy="415" r="${coreR}" fill="none" stroke="rgba(239,68,68,0.22)" stroke-width="1.5" />
+        <line x1="500" y1="${415 - R}" x2="500" y2="${415 + R}" stroke="rgba(56,189,248,0.14)" />
+        <line x1="${500 - R}" y1="415" x2="${500 + R}" y2="415" stroke="rgba(56,189,248,0.14)" />
+        ${reactorZones}
+        <text x="500" y="${415 - R - 14}" text-anchor="middle" fill="#38bdf8" font-size="13" font-family="JetBrains Mono" font-weight="bold">N (TANK)</text>
+        <text x="500" y="${415 + R + 24}" text-anchor="middle" fill="#64748b" font-size="13" font-family="JetBrains Mono" font-weight="bold">S (RAID)</text>
+        <text x="${500 - R - 20}" y="420" text-anchor="middle" fill="#22d3ee" font-size="13" font-family="JetBrains Mono" font-weight="bold">W</text>
+        <text x="${500 + R + 20}" y="420" text-anchor="middle" fill="#fbbf24" font-size="13" font-family="JetBrains Mono" font-weight="bold">E</text>
+      `;
+    }
+
+    // 4. Render AoE & Danger Mechanics SVG
+    function renderAoEShapes() {
+      const layer = document.getElementById('aoe-shapes-layer');
+      const slide = getCurrentSlide();
+      const isInteractive = !appState.leaderMode && appState.tool === 'select';
+
+      layer.innerHTML = slide.aoes.map(aoe => {
+        const selected = appState.selectedItem?.kind === 'aoe' && appState.selectedItem?.id === aoe.id;
+        const strokeDash = selected ? 'stroke-dasharray="6 4"' : '';
+        const pe = isInteractive ? 'pointer-events:auto; cursor:move;' : 'pointer-events:none;';
+
+        if (aoe.type === 'circle') {
+          return `<circle data-aoe-id="${aoe.id}" cx="${aoe.x}" cy="${aoe.y}" r="${aoe.size}"
+            fill="${aoe.color}" fill-opacity="0.22" stroke="${selected ? '#22d3ee' : aoe.color}" stroke-width="${selected ? 3.5 : 2.5}" ${strokeDash}
+            style="${pe}" />`;
+        }
+        if (aoe.type === 'donut') {
+          const innerR = Math.min(aoe.size - 10, Math.max(15, aoe.innerSize ?? Math.round(aoe.size * 0.48)));
+          const ringWidth = Math.max(6, aoe.size - innerR);
+          const midR = innerR + ringWidth / 2;
+          return `<g data-aoe-id="${aoe.id}" style="${pe}">
+            <circle cx="${aoe.x}" cy="${aoe.y}" r="${midR}" fill="none" stroke="${aoe.color}" stroke-opacity="0.32" stroke-width="${ringWidth}" />
+            <circle cx="${aoe.x}" cy="${aoe.y}" r="${aoe.size}" fill="none" stroke="${selected ? '#22d3ee' : aoe.color}" stroke-width="2.5" ${strokeDash} />
+            <circle cx="${aoe.x}" cy="${aoe.y}" r="${innerR}" fill="none" stroke="#10b981" stroke-width="2" stroke-dasharray="5 4" />
+          </g>`;
+        }
+        if (aoe.type === 'cone') {
+          const halfSpread = aoe.size * 0.58;
+          const p1 = `${aoe.x},${aoe.y}`;
+          const p2 = `${aoe.x - halfSpread},${aoe.y - aoe.size}`;
+          const p3 = `${aoe.x + halfSpread},${aoe.y - aoe.size}`;
+          return `<polygon data-aoe-id="${aoe.id}" points="${p1} ${p2} ${p3}"
+            transform="rotate(${aoe.rotation || 0} ${aoe.x} ${aoe.y})"
+            fill="${aoe.color}" fill-opacity="0.25" stroke="${selected ? '#22d3ee' : aoe.color}" stroke-width="2.5" ${strokeDash}
+            style="${pe}" />`;
+        }
+        if (aoe.type === 'line') {
+          const w = aoe.size * 2.4;
+          const h = 48;
+          return `<rect data-aoe-id="${aoe.id}" x="${aoe.x - w / 2}" y="${aoe.y - h / 2}" width="${w}" height="${h}" rx="6"
+            transform="rotate(${aoe.rotation || 0} ${aoe.x} ${aoe.y})"
+            fill="${aoe.color}" fill-opacity="0.26" stroke="${selected ? '#22d3ee' : aoe.color}" stroke-width="2.5" ${strokeDash}
+            style="${pe}" />`;
+        }
+        return '';
+      }).join('');
+
+      if (isInteractive) {
+        layer.querySelectorAll('[data-aoe-id]').forEach(el => {
+          el.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            const id = el.getAttribute('data-aoe-id');
+            selectItem('aoe', id);
+            startDragging('aoe', id, e);
+          });
+        });
+      }
+    }
+
+    // 5. Render 6x6 Bingo Grid Overlay (Supports both Side Bingo & Dedicated Full Bingo Phase)
+    function renderBingoBoard() {
+      const slide = getCurrentSlide();
+      const overlay = document.getElementById('bingo-overlay');
+      const grid = document.getElementById('bingo-grid-cells');
+
+      if (slide.arena !== 'ludra_bingo' && slide.arena !== 'bingo_only') {
+        overlay.classList.add('hidden');
+        return;
+      }
+
+      if (slide.arena === 'bingo_only') {
+        overlay.style.left = '25%';
+        overlay.style.top = '10%';
+        overlay.style.width = '50%';
+      } else {
+        overlay.style.left = '55%';
+        overlay.style.top = '18%';
+        overlay.style.width = '39%';
+      }
+
+      overlay.classList.remove('hidden');
+      grid.innerHTML = slide.bingoTiles.map((tile, idx) => {
+        const row = Math.floor(idx / 6) + 1;
+        const col = (idx % 6) + 1;
+        let styleClass = 'bg-obsidian/90 border-borderDark text-slate-500 hover:border-slate-500';
+        let badge = `${row}-${col}`;
+
+        if (tile.state === 1) {
+          styleClass = 'bg-cyan-500/30 border-cyan-400 text-cyan-200 font-bold shadow-inner';
+          badge = 'OK';
+        } else if (tile.state === 2) {
+          styleClass = 'bg-red-500/40 border-red-400 text-red-100 font-bold';
+          badge = '💣';
+        } else if (tile.state === 3) {
+          styleClass = 'bg-amber-500/35 border-amber-400 text-amber-100 font-bold';
+          badge = '★';
+        }
+
+        const dividerBorder = col === 3 ? 'border-r-2 border-r-amber-500/50' : '';
+
+        return `
+          <button onclick="cycleBingoTile(${idx})"
+            class="rounded border ${styleClass} ${dividerBorder} flex flex-col items-center justify-center text-[10px] sm:text-xs font-mono transition select-none">
+            <span class="opacity-60 text-[8px] leading-none">${row}-${col}</span>
+            <span class="leading-tight">${badge}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // 6. Render Draggable Player Tokens, Bosses & All 15 World Markers
+    function renderTokens() {
+      const layer = document.getElementById('tokens-layer');
+      const slide = getCurrentSlide();
+      const canDrag = !appState.leaderMode && appState.tool === 'select';
+
+      layer.innerHTML = slide.tokens.map(tok => {
+        const leftPct = (tok.x / 1000) * 100;
+        const topPct = (tok.y / STAGE_HEIGHT) * 100;
+        const isSelected = appState.selectedItem?.kind === 'token' && appState.selectedItem?.id === tok.id;
+        const peClass = canDrag ? 'pointer-events-auto cursor-grab active:cursor-grabbing' : 'pointer-events-none';
+
+        if (tok.kind === 'player') {
+          const member = appState.roster.find(r => r.id === tok.rosterId) || { name: 'Player', cls: 'templar', party: 1 };
+          const clsInfo = AION_CLASSES[member.cls] || AION_CLASSES.templar;
+          const ringColor = member.party === 1 ? 'border-cyan-400' : 'border-amber-400';
+
+          return `
+            <div data-token-id="${tok.id}"
+              style="left:${leftPct}%; top:${topPct}%; transform:translate(-50%,-50%);"
+              class="raid-token absolute flex flex-col items-center ${peClass} ${isSelected ? 'selected rounded-full' : ''}">
+              <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 ${ringColor} flex items-center justify-center shadow-lg"
+                style="background: radial-gradient(circle at 30% 30%, ${clsInfo.color}, #0b0e14);">
+                ${getClassEmblemSVG(member.cls)}
+              </div>
+              <span class="mt-0.5 px-1.5 py-0.2 rounded bg-obsidian/90 border border-borderDark text-[10px] sm:text-[11px] font-bold text-white whitespace-nowrap shadow">
+                ${member.name}
+              </span>
+            </div>
+          `;
+        }
+
+        if (tok.kind === 'wm_pin' || tok.kind === 'wm_arrow' || tok.kind === 'wm_star' || tok.kind === 'wm_ban') {
+          return `
+            <div data-token-id="${tok.id}"
+              style="left:${leftPct}%; top:${topPct}%; transform:translate(-50%,-50%);"
+              class="raid-token absolute flex flex-col items-center ${peClass} ${isSelected ? 'selected rounded-lg' : ''}">
+              ${getWorldMarkerSVG(tok.kind, tok.label, 42)}
+            </div>
+          `;
+        }
+
+        if (tok.kind === 'boss') {
+          return `
+            <div data-token-id="${tok.id}"
+              style="left:${leftPct}%; top:${topPct}%; transform:translate(-50%,-50%);"
+              class="raid-token absolute flex flex-col items-center ${peClass} ${isSelected ? 'selected rounded-full' : ''}">
+              <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-red-950/90 border-2 border-red-500 flex flex-col items-center justify-center shadow-[0_0_20px_rgba(239,68,68,0.5)]">
+                <span class="text-lg leading-none">💀</span>
+              </div>
+              <span class="mt-0.5 px-2 py-0.5 rounded bg-red-950/95 border border-red-500/60 text-[10px] font-extrabold tracking-wider text-red-200 whitespace-nowrap">
+                ${tok.label}
+              </span>
+            </div>
+          `;
+        }
+
+        if (tok.kind === 'text') {
+          return `
+            <div data-token-id="${tok.id}"
+              style="left:${leftPct}%; top:${topPct}%; transform:translate(-50%,-50%);"
+              class="raid-token absolute px-2.5 py-1 rounded-md bg-obsidian/90 border border-cyan-400/60 text-xs font-bold text-cyan-200 whitespace-nowrap shadow-lg ${peClass} ${isSelected ? 'selected' : ''}">
+              ${tok.label}
+            </div>
+          `;
+        }
+
+        const iconMap = {
+          reactor: '⚡',
+          orb_red: '🔴',
+          orb_blue: '🔵',
+          stack: '❖'
+        };
+        if (tok.kind === 'spread') {
+          const sz = tok.size || 40;
+          const iconSz = Math.round(sz * 0.6);
+          return `
+            <div data-token-id="${tok.id}"
+              style="left:${leftPct}%; top:${topPct}%; transform:translate(-50%,-50%);"
+              class="raid-token absolute flex flex-col items-center ${peClass} ${isSelected ? 'selected rounded-full' : ''}">
+              <div class="rounded-full bg-obsidian/90 border-2 border-cyan-400 flex items-center justify-center shadow-lg"
+                style="width:${sz}px; height:${sz}px; box-shadow: 0 0 12px rgba(34,211,238,0.45);">
+                <svg viewBox="0 0 32 32" style="width:${iconSz}px; height:${iconSz}px;" class="text-cyan-300" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 11V4M16 4l-3 3M16 4l3 3M16 21v7M16 28l-3-3M16 28l3-3M11 16H4M4 16l3-3M4 16l3 3M21 16h7M28 16l-3-3M28 16l-3 3"/>
+                </svg>
+              </div>
+              <span class="mt-0.5 px-1.5 py-0.2 rounded bg-obsidian/90 border border-borderDark text-[9px] font-mono font-bold text-cyan-200 whitespace-nowrap">
+                ${tok.label}
+              </span>
+            </div>
+          `;
+        }
+        const tokSz = tok.size || 36;
+        const fontSz = Math.max(12, Math.round(tokSz * 0.42));
+        return `
+          <div data-token-id="${tok.id}"
+            style="left:${leftPct}%; top:${topPct}%; transform:translate(-50%,-50%);"
+            class="raid-token absolute flex flex-col items-center ${peClass} ${isSelected ? 'selected rounded-full' : ''}">
+            <div class="rounded-full bg-obsidian/90 border-2 flex items-center justify-center shadow-lg"
+              style="width:${tokSz}px; height:${tokSz}px; font-size:${fontSz}px; border-color:${tok.color}; box-shadow: 0 0 12px ${tok.color}55;">
+              ${iconMap[tok.kind] || '◆'}
+            </div>
+            <span class="mt-0.5 px-1.5 py-0.2 rounded bg-obsidian/90 border border-borderDark text-[9px] font-mono font-bold text-slate-200 whitespace-nowrap">
+              ${tok.label}
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      if (canDrag) {
+        layer.querySelectorAll('[data-token-id]').forEach(el => {
+          el.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            const id = el.getAttribute('data-token-id');
+            selectItem('token', id);
+            startDragging('token', id, e);
+          });
+        });
+      }
+    }
+
+    // 7. Render Tactical Drawings & Arrows on Top SVG Layer + Single-Line Eraser
+    function getMarkerIdForColor(color) {
+      const map = {
+        '#06b6d4': 'arrowhead-cyan',
+        '#ef4444': 'arrowhead-red',
+        '#f59e0b': 'arrowhead-amber',
+        '#10b981': 'arrowhead-emerald',
+        '#a855f7': 'arrowhead-purple',
+        '#f8fafc': 'arrowhead-white'
+      };
+      return map[color] || 'arrowhead-cyan';
+    }
+
+    function eraseSingleDrawing(drawingId) {
+      pushUndoSnapshot();
+      const slide = getCurrentSlide();
+      slide.drawings = slide.drawings.filter(d => d.id !== drawingId);
+      renderDrawings();
+      scheduleCloudSync();
+      showToast('Erased line');
+    }
+
+    function renderDrawings() {
+      const layer = document.getElementById('drawings-layer');
+      const slide = getCurrentSlide();
+      const isEraser = !appState.leaderMode && appState.tool === 'eraser';
+
+      layer.innerHTML = slide.drawings.map(d => {
+        const hitAttrs = isEraser
+          ? `data-erase-id="${d.id}" style="pointer-events:auto; cursor:pointer;" class="hover:opacity-60 transition-opacity"`
+          : `style="pointer-events:none;"`;
+
+        if (d.kind === 'pen') {
+          const pts = d.points.map(p => `${p.x},${p.y}`).join(' ');
+          return `
+            <g ${hitAttrs}>
+              ${isEraser ? `<polyline points="${pts}" fill="none" stroke="transparent" stroke-width="${Math.max(18, d.strokeWidth + 12)}" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+              <polyline points="${pts}" fill="none" stroke="${d.color}" stroke-width="${d.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />
+            </g>`;
+        }
+        if (d.kind === 'arrow') {
+          const marker = getMarkerIdForColor(d.color);
+          return `
+            <g ${hitAttrs}>
+              ${isEraser ? `<line x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" stroke="transparent" stroke-width="${Math.max(18, d.strokeWidth + 12)}" stroke-linecap="round" />` : ''}
+              <line x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" stroke="${d.color}" stroke-width="${d.strokeWidth}" stroke-linecap="round" marker-end="url(#${marker})" />
+            </g>`;
+        }
+        if (d.kind === 'dashed') {
+          return `
+            <g ${hitAttrs}>
+              ${isEraser ? `<line x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" stroke="transparent" stroke-width="${Math.max(18, d.strokeWidth + 12)}" stroke-linecap="round" />` : ''}
+              <line x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" stroke="${d.color}" stroke-width="${d.strokeWidth}" stroke-dasharray="10 8" stroke-linecap="round" />
+            </g>`;
+        }
+        if (d.kind === 'tether') {
+          return `
+            <g ${hitAttrs}>
+              ${isEraser ? `<line x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" stroke="transparent" stroke-width="20" stroke-linecap="round" />` : ''}
+              <line x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" stroke="${d.color}" stroke-width="${d.strokeWidth}" stroke-dasharray="4 4" />
+              <circle cx="${d.x1}" cy="${d.y1}" r="5" fill="${d.color}" />
+              <circle cx="${d.x2}" cy="${d.y2}" r="5" fill="${d.color}" />
+            </g>`;
+        }
+        return '';
+      }).join('');
+
+      if (isEraser) {
+        layer.querySelectorAll('[data-erase-id]').forEach(el => {
+          el.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            eraseSingleDrawing(el.getAttribute('data-erase-id'));
+          });
+        });
+      }
+    }
+
+    // 8. Selected Object Inspector
+    function renderInspector() {
+      const box = document.getElementById('object-inspector');
+      const controls = document.getElementById('inspector-controls');
+      if (!appState.selectedItem) {
+        box.classList.add('hidden');
+        return;
+      }
+
+      const slide = getCurrentSlide();
+      if (appState.selectedItem.kind === 'aoe') {
+        const aoe = slide.aoes.find(a => a.id === appState.selectedItem.id);
+        if (!aoe) { box.classList.add('hidden'); return; }
+        box.classList.remove('hidden');
+        if (aoe.type === 'donut') {
+          const innerR = aoe.innerSize ?? Math.round(aoe.size * 0.48);
+          controls.innerHTML = `
+            <div>
+              <label class="text-emerald-400 font-semibold block mb-1">Safe Spot Radius (${innerR}px)</label>
+              <input type="range" min="15" max="280" value="${innerR}"
+                oninput="updateDonutRadii('inner', Number(this.value))" class="w-full accent-emerald-400" />
+            </div>
+            <div>
+              <label class="text-amber-400 font-semibold block mb-1">Danger Ring Radius (${aoe.size}px)</label>
+              <input type="range" min="40" max="340" value="${aoe.size}"
+                oninput="updateDonutRadii('outer', Number(this.value))" class="w-full accent-amber-400" />
+            </div>
+          `;
+        } else {
+          controls.innerHTML = `
+            <div>
+              <label class="text-slate-400 block mb-1">Radius / Length (${aoe.size}px)</label>
+              <input type="range" min="40" max="320" value="${aoe.size}"
+                oninput="updateSelectedAoE('size', Number(this.value))" class="w-full accent-cyan-400" />
+            </div>
+            ${(aoe.type === 'cone' || aoe.type === 'line') ? `
+            <div>
+              <label class="text-slate-400 block mb-1">Angle (${aoe.rotation || 0}°)</label>
+              <input type="range" min="0" max="360" value="${aoe.rotation || 0}"
+                oninput="updateSelectedAoE('rotation', Number(this.value))" class="w-full accent-cyan-400" />
+            </div>` : ''}
+          `;
+        }
+      } else if (appState.selectedItem.kind === 'token') {
+        const tok = slide.tokens.find(t => t.id === appState.selectedItem.id);
+        if (!tok || tok.kind === 'player') { box.classList.add('hidden'); return; }
+        box.classList.remove('hidden');
+        const currentSize = tok.size || (tok.kind === 'spread' ? 40 : 36);
+        const showSizeSlider = ['stack', 'spread', 'reactor', 'orb_red', 'orb_blue'].includes(tok.kind);
+        controls.innerHTML = `
+          <div>
+            <label class="text-slate-400 block mb-1">Marker Label</label>
+            <input type="text" value="${tok.label}"
+              oninput="updateSelectedTokenLabel(this.value)"
+              class="w-full bg-obsidian border border-borderDark rounded px-2 py-1 text-white" />
+          </div>
+          ${showSizeSlider ? `
+          <div>
+            <label class="text-cyan-300 font-semibold block mb-1">Marker Size (${currentSize}px)</label>
+            <input type="range" min="24" max="180" value="${currentSize}"
+              oninput="updateSelectedTokenSize(Number(this.value))"
+              class="w-full accent-cyan-400" />
+          </div>` : ''}
+        `;
+      }
+    }
+
+    // =========================================================================
+    // POINTER INTERACTIONS (DRAG, MAGNETIC ALIGNMENT GUIDES, DRAW, LASER PING)
+    // =========================================================================
+    const stageEl = document.getElementById('tactical-stage');
+    let dragState = null;
+    let drawState = null;
+
+    function getStageCoords(clientX, clientY) {
+      const rect = stageEl.getBoundingClientRect();
+      let x = ((clientX - rect.left) / rect.width) * 1000;
+      let y = ((clientY - rect.top) / rect.height) * STAGE_HEIGHT;
+      x = Math.max(15, Math.min(985, x));
+      y = Math.max(15, Math.min(STAGE_HEIGHT - 15, y));
+
+      if (appState.snapToGrid) {
+        x = Math.round(x / 12.5) * 12.5;
+        y = Math.round(y / 12.5) * 12.5;
+      }
+      return { x, y };
+    }
+
+    function applySmartAlignment(targetId, rawX, rawY) {
+      const slide = getCurrentSlide();
+      const guidesLayer = document.getElementById('alignment-guides-layer');
+      guidesLayer.innerHTML = '';
+
+      const THRESHOLD = 8;
+      let alignedX = rawX;
+      let alignedY = rawY;
+      let matchedX = null;
+      let matchedY = null;
+
+      for (const other of slide.tokens) {
+        if (other.id === targetId) continue;
+        if (Math.abs(other.x - rawX) <= THRESHOLD) {
+          alignedX = other.x;
+          matchedX = other.x;
+        }
+        if (Math.abs(other.y - rawY) <= THRESHOLD) {
+          alignedY = other.y;
+          matchedY = other.y;
+        }
+      }
+
+      if (matchedX !== null) {
+        const vLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        vLine.setAttribute('x1', matchedX);
+        vLine.setAttribute('y1', 0);
+        vLine.setAttribute('x2', matchedX);
+        vLine.setAttribute('y2', STAGE_HEIGHT);
+        vLine.setAttribute('stroke', '#06b6d4');
+        vLine.setAttribute('stroke-width', '1');
+        vLine.setAttribute('stroke-dasharray', '4 4');
+        guidesLayer.appendChild(vLine);
+      }
+
+      if (matchedY !== null) {
+        const hLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        hLine.setAttribute('x1', 0);
+        hLine.setAttribute('y1', matchedY);
+        hLine.setAttribute('x2', 1000);
+        hLine.setAttribute('y2', matchedY);
+        hLine.setAttribute('stroke', '#06b6d4');
+        hLine.setAttribute('stroke-width', '1');
+        hLine.setAttribute('stroke-dasharray', '4 4');
+        guidesLayer.appendChild(hLine);
+      }
+
+      return { x: alignedX, y: alignedY };
+    }
+
+    function clearAlignmentGuides() {
+      const guidesLayer = document.getElementById('alignment-guides-layer');
+      if (guidesLayer) guidesLayer.innerHTML = '';
+    }
+
+    function startDragging(kind, id, e) {
+      pushUndoSnapshot();
+      dragState = { kind, id };
+      e.target.setPointerCapture?.(e.pointerId);
+    }
+
+    stageEl.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button') || e.target.closest('textarea') || e.target.closest('input')) return;
+
+      const coords = getStageCoords(e.clientX, e.clientY);
+
+      if (appState.leaderMode || appState.tool === 'ping') {
+        triggerLaserPing(coords.x, coords.y, true);
+        return;
+      }
+
+      if (appState.tool === 'select') {
+        appState.selectedItem = null;
+        renderTokens();
+        renderAoEShapes();
+        renderInspector();
+        return;
+      }
+
+      if (['pen', 'arrow', 'dashed', 'tether'].includes(appState.tool)) {
+        pushUndoSnapshot();
+        const slide = getCurrentSlide();
+        const id = 'draw_' + Date.now();
+        const newDrawing = appState.tool === 'pen'
+          ? { id, kind: 'pen', points: [coords], color: appState.brushColor, strokeWidth: appState.strokeWidth }
+          : { id, kind: appState.tool, x1: coords.x, y1: coords.y, x2: coords.x, y2: coords.y, color: appState.brushColor, strokeWidth: appState.strokeWidth };
+
+        slide.drawings.push(newDrawing);
+        drawState = { id };
+        renderDrawings();
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!dragState && !drawState) return;
+      const coords = getStageCoords(e.clientX, e.clientY);
+      const slide = getCurrentSlide();
+
+      if (dragState) {
+        if (dragState.kind === 'token') {
+          const tok = slide.tokens.find(t => t.id === dragState.id);
+          if (tok) {
+            const aligned = applySmartAlignment(tok.id, coords.x, coords.y);
+            tok.x = aligned.x;
+            tok.y = aligned.y;
+            renderTokens();
+          }
+        } else if (dragState.kind === 'aoe') {
+          const aoe = slide.aoes.find(a => a.id === dragState.id);
+          if (aoe) {
+            aoe.x = coords.x;
+            aoe.y = coords.y;
+            renderAoEShapes();
+          }
+        }
+      } else if (drawState) {
+        const d = slide.drawings.find(item => item.id === drawState.id);
+        if (d) {
+          if (d.kind === 'pen') {
+            d.points.push(coords);
+          } else {
+            d.x2 = coords.x;
+            d.y2 = coords.y;
+          }
+          renderDrawings();
+        }
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      const hadChange = Boolean(dragState || drawState);
+      dragState = null;
+      drawState = null;
+      clearAlignmentGuides();
+      if (hadChange) scheduleCloudSync();
+    });
+
+    function triggerLaserPing(x, y, broadcast = false) {
+      const ping = document.createElement('div');
+      ping.className = 'laser-ping';
+      ping.style.left = `${(x / 1000) * 100}%`;
+      ping.style.top = `${(y / STAGE_HEIGHT) * 100}%`;
+      stageEl.appendChild(ping);
+      setTimeout(() => ping.remove(), 1150);
+
+      if (broadcast && liveRoom.connected) {
+        broadcastPeerMessage({ type: 'ping', x, y, slideIndex: appState.currentSlideIndex });
+      }
+    }
+
+    // =========================================================================
+    // STATE MUTATIONS & TOOLBAR ACTIONS
+    // =========================================================================
+    function setTool(toolName) {
+      appState.tool = toolName;
+      document.querySelectorAll('.tool-btn').forEach(btn => {
+        const isActive = btn.dataset.tool === toolName;
+        btn.className = isActive
+          ? 'tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-aionCyan text-obsidian shadow'
+          : 'tool-btn px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 bg-card text-slate-300 hover:text-white border border-borderDark';
+      });
+      renderTokens();
+      renderAoEShapes();
+      renderDrawings();
+    }
+
+    function setBrushColor(hex) {
+      appState.brushColor = hex;
+      document.querySelectorAll('.color-swatch').forEach(btn => {
+        btn.classList.toggle('ring-2', btn.dataset.color === hex);
+        btn.classList.toggle('ring-white', btn.dataset.color === hex);
+      });
+    }
+
+    function toggleSnapGrid() {
+      appState.snapToGrid = !appState.snapToGrid;
+      const btn = document.getElementById('snap-toggle-btn');
+      btn.classList.toggle('border-aionCyan', appState.snapToGrid);
+      btn.classList.toggle('text-aionCyan', appState.snapToGrid);
+      showToast(appState.snapToGrid ? 'Grid Snapping Enabled (12.5px)' : 'Grid Snapping Disabled');
+    }
+
+    function toggleLeaderMode() {
+      appState.leaderMode = !appState.leaderMode;
+      document.getElementById('left-sidebar').classList.toggle('hidden', appState.leaderMode);
+      document.getElementById('right-sidebar').classList.toggle('hidden', appState.leaderMode);
+      document.getElementById('editor-toolbar').classList.toggle('hidden', appState.leaderMode);
+      document.getElementById('leader-hint-badge').classList.toggle('hidden', !appState.leaderMode);
+      document.getElementById('leader-mode-label').textContent = appState.leaderMode ? 'Exit Leader Mode' : 'Leader Mode';
+      renderTokens();
+      renderAoEShapes();
+      renderDrawings();
+    }
+
+    function selectItem(kind, id) {
+      appState.selectedItem = { kind, id };
+      renderTokens();
+      renderAoEShapes();
+      renderInspector();
+    }
+
+    function updateSelectedAoE(prop, val) {
+      const slide = getCurrentSlide();
+      const aoe = slide.aoes.find(a => a.id === appState.selectedItem?.id);
+      if (aoe) {
+        aoe[prop] = val;
+        renderAoEShapes();
+        renderInspector();
+        scheduleCloudSync();
+      }
+    }
+
+    function updateSelectedTokenLabel(val) {
+      const slide = getCurrentSlide();
+      const tok = slide.tokens.find(t => t.id === appState.selectedItem?.id);
+      if (tok) {
+        tok.label = val;
+        renderTokens();
+        scheduleCloudSync();
+      }
+    }
+
+    function updateSelectedTokenSize(val) {
+      const slide = getCurrentSlide();
+      const tok = slide.tokens.find(t => t.id === appState.selectedItem?.id);
+      if (tok) {
+        tok.size = val;
+        renderTokens();
+        renderInspector();
+        scheduleCloudSync();
+      }
+    }
+
+    function deleteSelected() {
+      if (!appState.selectedItem) return;
+      pushUndoSnapshot();
+      const slide = getCurrentSlide();
+      if (appState.selectedItem.kind === 'token') {
+        slide.tokens = slide.tokens.filter(t => t.id !== appState.selectedItem.id);
+      } else if (appState.selectedItem.kind === 'aoe') {
+        slide.aoes = slide.aoes.filter(a => a.id !== appState.selectedItem.id);
+      }
+      appState.selectedItem = null;
+      renderRoster();
+      renderTokens();
+      renderAoEShapes();
+      renderInspector();
+      scheduleCloudSync();
+    }
+
+    function clearDrawings() {
+      pushUndoSnapshot();
+      getCurrentSlide().drawings = [];
+      renderDrawings();
+      scheduleCloudSync();
+      showToast('Cleared drawings on current slide');
+    }
+
+    // Roster & Token Spawning
+    function updateRosterName(rosterId, newName) {
+      const member = appState.roster.find(r => r.id === rosterId);
+      if (member) {
+        member.name = newName.trim() || member.name;
+        renderTokens();
+        scheduleCloudSync();
+      }
+    }
+
+    function updateRosterClass(rosterId, newCls) {
+      const member = appState.roster.find(r => r.id === rosterId);
+      if (member) {
+        member.cls = newCls;
+        renderRoster();
+        renderTokens();
+        scheduleCloudSync();
+      }
+    }
+
+    function togglePlayerOnArena(rosterId) {
+      pushUndoSnapshot();
+      const slide = getCurrentSlide();
+      const existingIdx = slide.tokens.findIndex(t => t.kind === 'player' && t.rosterId === rosterId);
+
+      if (existingIdx >= 0) {
+        slide.tokens.splice(existingIdx, 1);
+      } else {
+        const member = appState.roster.find(r => r.id === rosterId);
+        const baseX = member.party === 1 ? 350 : 650;
+        const offsetY = (Math.random() - 0.5) * 180;
+        slide.tokens.push({
+          id: 'pt_' + Date.now() + '_' + rosterId,
+          kind: 'player',
+          rosterId,
+          x: baseX,
+          y: STAGE_CENTER_Y + offsetY
+        });
+      }
+      renderRoster();
+      renderTokens();
+      scheduleCloudSync();
+    }
+
+    function deployAllPlayers() {
+      pushUndoSnapshot();
+      const slide = getCurrentSlide();
+      slide.tokens = slide.tokens.filter(t => t.kind !== 'player');
+
+      const p1Spots = [
+        { x: 500, y: 310 },
+        { x: 420, y: 500 },
+        { x: 365, y: 445 },
+        { x: 295, y: 375 },
+        { x: 295, y: 460 },
+      ];
+      const p2Spots = [
+        { x: 560, y: 355 },
+        { x: 580, y: 500 },
+        { x: 705, y: 375 },
+        { x: 705, y: 460 },
+        { x: 635, y: 445 },
+      ];
+
+      let p1Idx = 0;
+      let p2Idx = 0;
+      appState.roster.forEach(member => {
+        const spot = member.party === 1 ? p1Spots[p1Idx++ % p1Spots.length] : p2Spots[p2Idx++ % p2Spots.length];
+        slide.tokens.push({
+          id: 'pt_' + Date.now() + '_' + member.id,
+          kind: 'player',
+          rosterId: member.id,
+          x: spot.x,
+          y: spot.y
+        });
+      });
+
+      renderRoster();
+      renderTokens();
+      scheduleCloudSync();
+      showToast('Deployed all 10 Sanctuary players');
+    }
+
+    function spawnToken(kind, label, color) {
+      pushUndoSnapshot();
+      const slide = getCurrentSlide();
+      const id = 'tok_' + Date.now();
+      slide.tokens.push({
+        id,
+        kind,
+        label,
+        color,
+        x: 500 + (Math.random() - 0.5) * 60,
+        y: STAGE_CENTER_Y + (Math.random() - 0.5) * 60
+      });
+      setTool('select');
+      selectItem('token', id);
+      renderTokens();
+      scheduleCloudSync();
+    }
+
+    function spawnCustomText() {
+      const input = document.getElementById('custom-label-input');
+      const val = input.value.trim();
+      if (!val) return;
+      spawnToken('text', val, '#22d3ee');
+      input.value = '';
+    }
+
+    function spawnAoE(type) {
+      pushUndoSnapshot();
+      const slide = getCurrentSlide();
+      const id = 'aoe_' + Date.now();
+      const colorMap = { circle: '#ef4444', donut: '#f59e0b', cone: '#f97316', line: '#a855f7' };
+      const newAoE = {
+        id,
+        type,
+        x: 500,
+        y: STAGE_CENTER_Y,
+        size: 130,
+        rotation: 0,
+        color: colorMap[type] || '#ef4444'
+      };
+      if (type === 'donut') {
+        newAoE.innerSize = 62;
+      }
+      slide.aoes.push(newAoE);
+      setTool('select');
+      selectItem('aoe', id);
+      renderAoEShapes();
+      scheduleCloudSync();
+    }
+
+    // Bingo Board
+    function cycleBingoTile(tileIndex) {
+      pushUndoSnapshot();
+      const slide = getCurrentSlide();
+      const tile = slide.bingoTiles[tileIndex];
+      tile.state = (tile.state + 1) % 4;
+      renderBingoBoard();
+      scheduleCloudSync();
+    }
+
+    function resetBingoBoard() {
+      pushUndoSnapshot();
+      getCurrentSlide().bingoTiles = createEmptyBingoTiles();
+      renderBingoBoard();
+      scheduleCloudSync();
+    }
+
+    // Slides & Arena Templates
+    function switchSlide(idx) {
+      appState.currentSlideIndex = idx;
+      appState.selectedItem = null;
+      renderAll();
+      scheduleCloudSync();
+    }
+
+    function addNewSlide() {
+      pushUndoSnapshot();
+      const idx = appState.slides.length + 1;
+      appState.slides.push({
+        id: 'slide_' + Date.now(),
+        title: `${idx}. Phase ${idx}`,
+        arena: 'ludra_forge',
+        circleRadius: 330,
+        notes: '',
+        bingoTiles: createEmptyBingoTiles(),
+        aoes: [],
+        tokens: [
+          { id: 'tok_boss_' + Date.now(), kind: 'boss', label: 'LUDRA', color: '#ef4444', x: 500, y: STAGE_CENTER_Y }
+        ],
+        drawings: []
+      });
+      appState.currentSlideIndex = appState.slides.length - 1;
+      renderAll();
+      scheduleCloudSync();
+    }
+
+    function addNewBingoSlide() {
+      pushUndoSnapshot();
+      const idx = appState.slides.length + 1;
+      appState.slides.push({
+        id: 'slide_bingo_' + Date.now(),
+        title: `${idx}. Bingo Board`,
+        arena: 'bingo_only',
+        circleRadius: 330,
+        notes: '6×6 Bingo Phase: Party 1 (Cols 1–3) | Party 2 (Cols 4–6). Click tiles to mark safe lines & bombs.',
+        bingoTiles: createEmptyBingoTiles(),
+        aoes: [],
+        tokens: [],
+        drawings: []
+      });
+      appState.currentSlideIndex = appState.slides.length - 1;
+      renderAll();
+      scheduleCloudSync();
+      showToast('Added dedicated 6×6 Bingo Phase slide');
+    }
+
+    function deleteSlide(idx) {
+      if (appState.slides.length <= 1) return;
+      pushUndoSnapshot();
+      appState.slides.splice(idx, 1);
+      appState.currentSlideIndex = Math.max(0, Math.min(appState.currentSlideIndex, appState.slides.length - 1));
+      renderAll();
+      scheduleCloudSync();
+    }
+
+    function renameSlide(idx, newTitle) {
+      appState.slides[idx].title = newTitle.trim() || `Phase ${idx + 1}`;
+      scheduleCloudSync();
+    }
+
+    function changeArenaTemplate(arenaKey) {
+      pushUndoSnapshot();
+      const slide = getCurrentSlide();
+      slide.arena = arenaKey;
+      renderArenaBackdrop();
+      renderBingoBoard();
+      scheduleCloudSync();
+    }
+
+    function updateCurrentSlideNotes(text) {
+      getCurrentSlide().notes = text;
+      scheduleCloudSync();
+    }
+
+    // Undo Stack
+    function pushUndoSnapshot() {
+      appState.undoStack.push(JSON.stringify({
+        slides: appState.slides,
+        currentSlideIndex: appState.currentSlideIndex
+      }));
+      if (appState.undoStack.length > 25) appState.undoStack.shift();
+    }
+
+    function undoAction() {
+      if (appState.undoStack.length === 0) return;
+      const snap = JSON.parse(appState.undoStack.pop());
+      appState.slides = snap.slides;
+      appState.currentSlideIndex = snap.currentSlideIndex;
+      appState.selectedItem = null;
+      renderAll();
+      scheduleCloudSync();
+      showToast('Undid last action');
+    }
+
+    // =========================================================================
+    // EXPORT TO DISCORD PNG & SAVE/LOAD JSON
+    // =========================================================================
+    function exportCurrentSlidePNG() {
+      const slide = getCurrentSlide();
+      const canvas = document.createElement('canvas');
+      canvas.width = 1200;
+      canvas.height = 1020;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#0d121c';
+      ctx.fillRect(0, 0, 1200, 1020);
+
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < 1200; gx += 30) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, 1020); ctx.stroke();
+      }
+      for (let gy = 0; gy < 1020; gy += 30) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(1200, gy); ctx.stroke();
+      }
+
+      const sx = 1200 / 1000;
+      const sy = 1020 / STAGE_HEIGHT;
+      const R = slide.circleRadius || 330;
+
+      const cx = (slide.arena === 'ludra_bingo' ? 285 : 500) * sx;
+      const cy = STAGE_CENTER_Y * sy;
+      const cr = (slide.arena === 'ludra_bingo' ? Math.min(235, Math.round(R * 0.72)) : R) * sx;
+      if (slide.arena !== 'square_grid' && slide.arena !== 'bingo_only') {
+        ctx.beginPath();
+        ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(15,23,42,0.75)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
+      slide.aoes.forEach(aoe => {
+        ctx.save();
+        ctx.strokeStyle = aoe.color;
+        ctx.fillStyle = aoe.color + '33';
+        ctx.lineWidth = 3;
+        if (aoe.type === 'circle' || aoe.type === 'donut') {
+          ctx.beginPath();
+          ctx.arc(aoe.x * sx, aoe.y * sy, aoe.size * sx, 0, Math.PI * 2);
+          if (aoe.type === 'circle') ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      });
+
+      if (slide.arena === 'ludra_bingo' || slide.arena === 'bingo_only') {
+        const bx = (slide.arena === 'bingo_only' ? 250 : 550) * sx;
+        const by = (slide.arena === 'bingo_only' ? 85 : 153) * sy;
+        const bw = (slide.arena === 'bingo_only' ? 500 : 390) * sx;
+        const cell = bw / 6;
+        ctx.fillStyle = 'rgba(18,23,34,0.92)';
+        ctx.fillRect(bx - 8, by - 26, bw + 16, bw + 34);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = 'bold 13px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('6x6 BINGO BOARD', bx, by - 9);
+        slide.bingoTiles.forEach((t, idx) => {
+          const r = Math.floor(idx / 6);
+          const c = idx % 6;
+          const tx = bx + c * cell;
+          const ty = by + r * cell;
+          ctx.fillStyle = t.state === 1 ? 'rgba(6,182,212,0.35)' : t.state === 2 ? 'rgba(239,68,68,0.45)' : 'rgba(24,32,48,0.9)';
+          ctx.fillRect(tx + 2, ty + 2, cell - 4, cell - 4);
+          ctx.strokeStyle = '#334155';
+          ctx.strokeRect(tx + 2, ty + 2, cell - 4, cell - 4);
+        });
+      }
+
+      slide.tokens.forEach(tok => {
+        const tx = tok.x * sx;
+        const ty = tok.y * sy;
+        ctx.save();
+        if (tok.kind === 'player') {
+          const m = appState.roster.find(r => r.id === tok.rosterId) || { name: 'Player', cls: 'templar', party: 1 };
+          const clsInfo = AION_CLASSES[m.cls] || AION_CLASSES.templar;
+          ctx.beginPath();
+          ctx.arc(tx, ty, 20, 0, Math.PI * 2);
+          ctx.fillStyle = clsInfo.color;
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = m.party === 1 ? '#22d3ee' : '#fbbf24';
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(clsInfo.short, tx, ty + 4);
+
+          ctx.fillStyle = 'rgba(11,14,20,0.9)';
+          ctx.fillRect(tx - 32, ty + 23, 64, 15);
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.fillText(m.name, tx, ty + 34);
+        } else {
+          ctx.beginPath();
+          const r = tok.kind === 'boss' ? 26 : ((tok.size || 36) / 2);
+          ctx.arc(tx, ty, r, 0, Math.PI * 2);
+          ctx.fillStyle = tok.color || '#ef4444';
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 11px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(tok.label, tx, ty + 4);
+        }
+        ctx.restore();
+      });
+
+      slide.drawings.forEach(d => {
+        ctx.save();
+        ctx.strokeStyle = d.color;
+        ctx.lineWidth = (d.strokeWidth || 4) * 1.1;
+        ctx.lineCap = 'round';
+        if (d.kind === 'dashed' || d.kind === 'tether') ctx.setLineDash([10, 8]);
+        if (d.kind === 'pen' && d.points?.length > 1) {
+          ctx.beginPath();
+          d.points.forEach((p, i) => i === 0 ? ctx.moveTo(p.x * sx, p.y * sy) : ctx.lineTo(p.x * sx, p.y * sy));
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(d.x1 * sx, d.y1 * sy);
+          ctx.lineTo(d.x2 * sx, d.y2 * sy);
+          ctx.stroke();
+          if (d.kind === 'arrow') {
+            const ang = Math.atan2((d.y2 - d.y1) * sy, (d.x2 - d.x1) * sx);
+            ctx.setLineDash([]);
+            ctx.fillStyle = d.color;
+            ctx.beginPath();
+            ctx.moveTo(d.x2 * sx, d.y2 * sy);
+            ctx.lineTo(d.x2 * sx - 14 * Math.cos(ang - 0.4), d.y2 * sy - 14 * Math.sin(ang - 0.4));
+            ctx.lineTo(d.x2 * sx - 14 * Math.cos(ang + 0.4), d.y2 * sy - 14 * Math.sin(ang + 0.4));
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      });
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(11, 14, 20, 0.88)';
+      ctx.fillRect(0, 0, 1200, 44);
+      ctx.fillStyle = '#22d3ee';
+      ctx.font = 'bold 16px Inter, sans-serif';
+      ctx.fillText(`Aion2Plan.io  |  ${document.getElementById('plan-title-input').value}  —  ${slide.title}`, 20, 28);
+
+      if (slide.notes) {
+        ctx.fillStyle = 'rgba(11, 14, 20, 0.9)';
+        ctx.fillRect(20, 948, 1160, 54);
+        ctx.strokeStyle = '#263044';
+        ctx.strokeRect(20, 948, 1160, 54);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = 'bold 12px Inter, sans-serif';
+        ctx.fillText('TACTICAL CALLOUT:', 34, 969);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '13px Inter, sans-serif';
+        ctx.fillText(slide.notes.slice(0, 145), 34, 990);
+      }
+
+      const link = document.createElement('a');
+      link.download = `Aion2Plan_${slide.title.replace(/[^a-z0-9]/gi, '_')}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showToast('Exported PNG image ready to paste into Discord!');
+    }
+
+    function exportJSON() {
+      const payload = {
+        version: '1.1',
+        game: 'Aion 2',
+        planTitle: document.getElementById('plan-title-input').value,
+        roster: appState.roster,
+        slides: appState.slides
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${payload.planTitle.replace(/[^a-z0-9]/gi, '_')}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Saved raid plan (.json)');
+    }
+
+    function importJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed.roster && parsed.slides) {
+            appState.roster = parsed.roster;
+            appState.slides = parsed.slides;
+            appState.currentSlideIndex = 0;
+            if (parsed.planTitle) document.getElementById('plan-title-input').value = parsed.planTitle;
+            renderAll();
+            scheduleCloudSync();
+            showToast('Loaded raid plan successfully!');
+          }
+        } catch (err) {
+          showToast('Invalid JSON plan file');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast-banner');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    document.getElementById('plan-title-input').addEventListener('input', (e) => {
+      appState.planTitle = e.target.value;
+      scheduleCloudSync();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        undoAction();
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        deleteSelected();
+      } else if (e.key.toLowerCase() === 'v') {
+        setTool('select');
+      } else if (e.key.toLowerCase() === 'p') {
+        setTool('pen');
+      } else if (e.key.toLowerCase() === 'a') {
+        setTool('arrow');
+      } else if (e.key.toLowerCase() === 'e') {
+        setTool('eraser');
+      }
+    });
+
+    window.onload = () => {
+      loadLudraPreset(true);
+    };
+  </script>
+</body>
+</html>
